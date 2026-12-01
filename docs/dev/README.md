@@ -12,7 +12,7 @@
 | --- | --- |
 | Agent reading | public/agent/site.json, public/llms.txt and tests/agent-reader.test.cjs; verify source-owner links and explicit copy. |
 | Design | [Design](../design/README.md), public/styles.css and scripts/check-site-design.cjs; no separate style owner. |
-| Responsive | Desktop and Chrome 440×956 DPR3 touch; verify notices, progress, navigation, and relevant offline behavior. |
+| Responsive | Desktop Chromium 1440×900, landscape tablet WebKit 1376×1032 DPR2 touch, and portrait phone WebKit 440×956 DPR3 touch. Each uses its configured viewport for routes, notices, progress and navigation. See [TESTING](TESTING.md) for targeted integration checks. |
 | Expression | [Wish](../wish/README.md) and notice source links; deadline/source/unknown state must remain distinct. |
 | Engineering | npm ci and npm run check, plus npm run test:browser as scoped; separate site logic from data ingestion. |
 | CI / publication | Existing checks.yml, [TESTING](TESTING.md), and actual Vercel release state. Do not add a hosting provider or redeploy when the independent notice catalog updates. |

@@ -24,7 +24,7 @@ npm ci
 npm run test:browser
 ~~~
 
-浏览器依赖由 package-lock.json 锁定；GitHub-hosted Ubuntu 安装 Chromium/WebKit。既有 smoke 已移除个人 Mac 路径。测试用本地 HTTP server，模拟合法官方数据，不在 GitHub 触发真实模型调用、日历写入或学校登录。
+普通站点验收使用桌面 Chrome/Chromium 1440×900、横屏平板 WebKit 1376×1032 DPR2 触控、竖屏手机 WebKit 440×956 DPR3 触控。离线 service worker、实际剪贴板权限与日历导出保留独立的 Chromium 集成测试。浏览器依赖由 package-lock.json 锁定；GitHub-hosted Ubuntu 使用预装的 Chromium/WebKit。既有 smoke 已移除个人 Mac 路径。测试用本地 HTTP server，模拟合法官方数据，不在 GitHub 触发真实模型调用、日历写入或学校登录。
 
 验收流程：
 1. 默认通知列表中标题跳转浙江大学官方 URL；打开 Progress 后，尚未核对的日期只进入“线索”，不成为任务。
