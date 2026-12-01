@@ -62,10 +62,9 @@ async function perturb(page,selector,token,value,property){
   if(property==='maxWidth'){expect(Math.abs(result.afterWidth-result.beforeWidth)).toBeGreaterThan(.5);expect(result.restoredWidth).toBeCloseTo(result.beforeWidth,1);}
   return result;
 }
-for(const width of [1440,440,390])test.describe(width+'px device',()=>{
-  test.use({viewport:{width,height:width===1440?900:956},deviceScaleFactor:width===1440?1:3,isMobile:width!==1440,hasTouch:width!==1440});
-  for(const route of routes)test(`${route} ${width}px: all views and dialogs share real design and date consumers`,async({page},info)=>{
-  test.setTimeout(90000);await page.setViewportSize({width,height:width===1440?900:956});await page.emulateMedia({reducedMotion:'reduce'});
+for(const route of routes)test(`${route}: all views and dialogs share real design and date consumers`,async({page},info)=>{
+  const {width}=page.viewportSize();
+  test.setTimeout(90000);await page.emulateMedia({reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/mykcs/campus-agent-data/main/data/notices.json*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload),headers:{'access-control-allow-origin':'*'}}));
   await page.goto(route);
@@ -144,7 +143,6 @@ for(const width of [1440,440,390])test.describe(width+'px device',()=>{
   expect(errors).toEqual([]);
   await info.attach('actual-design-consumers',{contentType:'application/json',body:Buffer.from(JSON.stringify({route,width,states,probes,rawTask},null,2))});
 });
-});
 
 test('compiled Astro/Tailwind home shell still works offline',async({browser,browserName})=>{
   test.skip(browserName!=='chromium','Chromium offline service-worker integration');
@@ -172,8 +170,7 @@ test('compiled Astro/Tailwind home shell still works offline',async({browser,bro
 });
 
 // Cross-school fixture only: no claim of production MIT/Tsinghua ingestion.
-for(const width of [1440,440])test("mixed school follows and dynamic coverage at "+width+"px",async({page})=>{
-  await page.setViewportSize({width,height:956});
+test("mixed school follows and dynamic coverage",async({page})=>{
   const failures=[];page.on("pageerror",e=>failures.push(e.message));
   const mix={...payload,checked_at:new Date().toISOString(),
     sources:[...payload.sources,
@@ -228,8 +225,7 @@ test('BYOK key is bound to the configured endpoint',async({page})=>{
 });
 
 
-for(const width of [1440,440])test("confirmed date roles, missing timezone and distinct same-day tasks "+width+"px",async({page})=>{
-  await page.setViewportSize({width,height:956});
+test("confirmed date roles, missing timezone and distinct same-day tasks",async({page})=>{
   const mitUrl="https://oge.mit.edu/funding/fixture/";
   const thuUrl="https://www.cs.tsinghua.edu.cn/fixture.htm";
   const ev=(url,type,value,raw,scope,zone=null,resolution="explicit")=>({source_url:url,type,value,raw,scope_text:scope,timezone:zone,resolution,verified:false});
@@ -289,8 +285,7 @@ for(const width of [1440,440])test("confirmed date roles, missing timezone and d
   expect(errors).toEqual([]);
 });
 
-for(const width of [1440,440])test("local JSON backup roundtrip and explicit safe restore "+width+"px",async({page})=>{
-  await page.setViewportSize({width,height:956});
+test("local JSON backup roundtrip and explicit safe restore",async({page})=>{
   await page.route("**/mykcs/campus-agent-data/main/data/notices.json*",r=>r.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload),headers:{"access-control-allow-origin":"*"}}));
   const initial={id:"task_existing",noticeId:"legacy",title:"本机已完成任务",officialUrl:source,publishedAt:start,deadlineDate:deadline,deadlineTime:"",status:"done",completedAt:new Date().toISOString(),notes:"synthetic private note"};
   const added={...initial,id:"task_imported",title:"外校邮戳任务",officialUrl:"https://oge.mit.edu/funding/fixture/",deadlineTimezone:"America/New_York",deadlineTime:"20:00",status:"todo",completedAt:null,evidenceRole:"postmark",evidenceKey:"test",evidenceScope:"Funding"};
