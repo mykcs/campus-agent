@@ -217,3 +217,22 @@ h1{font-family:var(--font-heading);font-size:var(--text-title);font-weight:var(-
 .agent-reader textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .agent-reader button:disabled{opacity:.6;cursor:not-allowed}
 .footer>span:last-child{flex-wrap:wrap}
+
+/* Workflow supervisor: one next action, details opened on demand. */
+.workflow-summary{margin-top:var(--space-12);display:grid;gap:var(--space-8);min-width:0}
+.workflow-summary strong{font-size:var(--text-caption);overflow-wrap:anywhere}
+.workflow-summary p,.workflow-summary small{font-size:var(--text-meta);color:var(--muted);margin:0;overflow-wrap:anywhere}
+.workflow-open{justify-self:start;min-height:var(--space-48)}
+.workflow-row{border-top:1px solid var(--line);padding:var(--space-12) 0;display:grid;gap:var(--space-8);min-width:0}
+.workflow-row strong,.workflow-row p{overflow-wrap:anywhere;margin:0}
+.workflow-row small{color:var(--muted);font-size:var(--text-meta);overflow-wrap:anywhere}
+.workflow-row-actions{display:flex;flex-wrap:wrap;gap:var(--space-8)}
+.workflow-row-actions button{min-height:var(--space-48)}
+.workflow-modal{max-width:min(var(--width-dialog),calc(100vw - var(--dialog-gutter)*2))}
+.workflow-next{padding:var(--space-16);background:var(--soft);border:1px solid var(--line);border-radius:8px;margin:var(--space-16) 0}
+.workflow-next p{margin:var(--space-4) 0;overflow-wrap:anywhere}
+.workflow-modal .field textarea{width:100%;min-height:var(--space-80);resize:vertical;padding:var(--space-12);border:1px solid var(--line);border-radius:8px;font-size:var(--text-caption);color:var(--ink);background:var(--bg)}
+.workflow-modal fieldset{min-width:0;border:1px solid var(--line);border-radius:8px;margin:var(--space-16) 0;padding:var(--space-12)}
+.workflow-modal fieldset label{display:flex;align-items:center;gap:var(--space-8);min-height:var(--space-40);overflow-wrap:anywhere}
+.workflow-modal .form-feedback{overflow-wrap:anywhere}
+.workflow-modal button:disabled{opacity:.55;cursor:not-allowed}

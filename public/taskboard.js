@@ -120,6 +120,7 @@
       flag.textContent=task.status==="done"?"✓":"•";
       const body=element("div","today-body");
       body.append(taskTitle(task),taskStatusText(task));
+      if(Core.hasWorkflow(task)&&window.CampusWorkflowUI)body.append(window.CampusWorkflowUI.summary(task,true));
       row.append(flag,body,statusSelect(task));
       area.append(row);
     }
@@ -174,8 +175,9 @@
         }
       });
       action.append(remove);
-      card.append(head,track,span,action);
-      area.append(card);
+      card.append(head,track,span);
+      if(window.CampusWorkflowUI)card.append(window.CampusWorkflowUI.summary(task,false));
+      card.append(action);area.append(card);
     }
   }
   function renderCandidates(){
@@ -319,8 +321,9 @@
     for(const id of ["taskDueDate","taskDueTime","taskZone"])$(id).addEventListener("change",()=>{$("taskVerified").checked=false;});
     $("exportTaskCalendar").addEventListener("click",exportICS);
   }
-  function updateWorkflowTask(id,transition){
-    if(storageError||!tasks.some(t=>t.id===id))return false;
+  function updateWorkflowTask(id,transition,expected){
+    const current=tasks.find(t=>t.id===id);
+    if(storageError||!current||typeof expected!=="string"||JSON.stringify(current)!==expected)return false;
     try{return saveTasks(tasks.map(t=>t.id===id?transition(t):t));}
     catch{return false;}
   }
@@ -336,9 +339,13 @@
     render,openDialog,
     // Only the future user-reviewed supervisor UI should call these transitions.
     // There is no AI or external write path.
-    setWorkflow(id,workflow){return updateWorkflowTask(id,task=>Core.setTaskWorkflow(task,workflow));},
-    reviewWorkflow(id,summary){return updateWorkflowTask(id,task=>Core.reviewTaskWorkflow(task,summary));},
-    confirmWorkflow(id){return updateWorkflowTask(id,task=>Core.confirmTaskWorkflow(task));},
+    getTask(id){const t=tasks.find(row=>row.id===id);return t?JSON.parse(JSON.stringify(t)):null;},
+    setWorkflow(id,workflow,expected){return updateWorkflowTask(id,task=>Core.setTaskWorkflow(task,workflow),expected);},
+    reviewWorkflow(id,summary,expected){return updateWorkflowTask(id,task=>Core.reviewTaskWorkflow(task,summary),expected);},
+    confirmWorkflow(id,expected){return updateWorkflowTask(id,task=>Core.confirmTaskWorkflow(task),expected);},
+    reopenWorkflow(id,expected){return updateWorkflowTask(id,task=>Core.transitionTaskStatus(task,"doing"),expected);},
+    setReminder(id,minutes,expected){return updateWorkflowTask(id,task=>Core.setTaskReminder(task,minutes),expected);},
+    markChecked(id,expected){return updateWorkflowTask(id,task=>Core.markTaskChecked(task),expected);},
     count(){return tasks.length;}
   };
 })();
