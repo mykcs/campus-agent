@@ -6,7 +6,7 @@
 
 参考 Linear Inbox 的信息密度与阅读焦点，参考 Readwise Reader 对待信息流的处理，不照搬炫技仪表盘。Anthropic 类浅色技术报告提供宽松留白、阅读友好对比；Campus Agent 仍需要实际可点击的任务控件，不做纯展示型网站。
 
-- 背景：`#fff` / `#fbfcfa`；文字：`#252e29`；可信操作绿：`#28704c`。
+- 背景使用暖白/深灰纸面，文字为中性高对比色；主要操作采用暖棕强调色，成功/告警/错误保持独立的语义角色。
 - 次要文字统一使用高对比灰绿 `--muted`；状态文字用深色语义 token（成功、警告、风险），浅色背景仅辅助而不替代文字。普通辅助文字在白色/米白背景保持至少 4.5:1 对比。
 - 标题以易读宋体/衬线为主，正文系统无衬线；层级由间距、字重、位置承载。
 - 卡片边框薄、圆角小，Progress 横条优先可读和可比较，不显示不准确的百分比文案。
@@ -50,3 +50,7 @@
 **下次相邻任务**：新增一个校园通知来源或申请功能时，先回答“用户今天最可能需要点击哪一条信息”；校验默认首屏有公开通知与官方直达，内部抓取指标退到来源页，次要 AI/跟踪操作不能取代官方原文主链接。当前 `tests/taskboard-browser.cjs` 是本地交互回归；通过 CI/浏览器仅证明功能与布局的机械性质，**不证明用户已最终接受视觉，尚无独立读者审美验收**。
 
 **例外**：运维页面的首要任务本来就是系统健康，显示 KPI 卡片完全合理；本偏好只约束“学生第一入口/机会发现”类型的首页。此机制承接现有 [SHARED-DESIGN-001](https://github.com/mykcs/.agents/blob/main/docs/learning/shared/design/LEARNED_PREFERENCES.md#shared-design-001)、[003](https://github.com/mykcs/.agents/blob/main/docs/learning/shared/design/LEARNED_PREFERENCES.md#shared-design-003) 与 [007](https://github.com/mykcs/.agents/blob/main/docs/learning/shared/design/LEARNED_PREFERENCES.md#shared-design-007)，不另造通用设计规则或强制其他产品照搬 Linear 皮肤。
+
+## 2026-12-02：受保护工作台视觉统一候选
+
+站点标题与安静的「登录保护」标识并列；外观选择为跟随系统 / 浅色 / 深色。两套配色由原有 public/styles.css 的语义角色统一驱动，保留原有任务信息结构、字号与间距尺度，标题使用衬线字体栈、正文使用无衬线字体栈。外观设置只保存在本机，静态阅读页也使用同一配色。不增加字体 CDN 或认证机制。主题、真实可读性与实际部署访问分别验证，不能仅凭视觉标识认定登录保护生效。

@@ -56,3 +56,29 @@ test("v2 restore requires consent and rolls back on second storage write",()=>{
   assert.throws(()=>B.apply(s,observed,plan,{confirmed:true}),/rolled-back/);assert.equal(s.getItem(B.TASK_KEY),initial[B.TASK_KEY]);
   B.apply(s,observed,plan,{confirmed:true});assert.deepEqual(B.read(s).tasks,[pending()]);
 });
+
+test("legacy replacement cannot erase workflow evidence or certify payment-only task",()=>{
+ const row=pending(),s=store({[B.TASK_KEY]:JSON.stringify([row]),[B.FOLLOWS_KEY]:JSON.stringify(follows)}),observed=B.read(s);
+ const incoming=B.document([T.transitionTaskStatus(base,"done",later)],follows);
+ assert.deepEqual(B.preview(observed,incoming,"merge").tasks,[row]);
+ assert.throws(()=>B.preview(observed,incoming,"replace"),/workflow-downgrade/);
+ assert.throws(()=>B.apply(s,observed,{...incoming,mode:"replace"},{confirmed:true}),/workflow-downgrade/);
+ assert.deepEqual(B.read(s).tasks,[row]);
+});
+test("conflicting older completed workflow restores evidence but requires reconfirmation",()=>{
+ const row=pending(),s=store({[B.TASK_KEY]:JSON.stringify([row]),[B.FOLLOWS_KEY]:JSON.stringify(follows)}),observed=B.read(s),incoming=B.document([complete()],follows);
+ const plan=B.preview(observed,incoming,"replace");assert.equal(plan.reopened,1);assert.equal(plan.tasks[0].status,"doing");assert.equal(plan.tasks[0].workflow.confirmation,null);assert.equal(plan.tasks[0].workflow.steps.length,3);
+ assert.throws(()=>B.apply(s,observed,{...incoming,mode:"replace"},{confirmed:true}),/workflow-reconfirmation-required/);
+ B.apply(s,observed,plan,{confirmed:true});assert.equal(B.read(s).tasks[0].status,"doing");
+});
+test("corrupt state recovery requires original export and explicit replace; rollback preserves original raw bytes",()=>{
+ const original="{broken",s=store({[B.TASK_KEY]:original,[B.FOLLOWS_KEY]:JSON.stringify(follows),model:"NOT_EXPORTED"}),observed=B.inspect(s);
+ assert.equal(observed.invalid,true);const diagnostic=B.recoveryDocument(observed);assert.equal(diagnostic.taskRaw,original);assert.ok(!JSON.stringify(diagnostic).includes("NOT_EXPORTED"));
+ const incoming=B.document([complete()],follows);assert.throws(()=>B.preview(observed,incoming,"merge"),/replace-only/);
+ const plan=B.preview(observed,incoming,"replace");assert.equal(plan.recovery,true);assert.equal(plan.reopened,1);assert.equal(plan.tasks[0].status,"doing");
+ assert.throws(()=>B.apply(s,observed,plan,{confirmed:true}),/recovery-export-required/);
+ const forged={...plan,tasks:[complete()]};assert.throws(()=>B.apply(s,observed,forged,{confirmed:true,recoveryExported:true}),/reconfirmation/);
+ let once=true;const write=s.setItem;s.setItem=(key,value)=>{if(key===B.FOLLOWS_KEY&&once){once=false;throw Error("quota");}write(key,value)};
+ assert.throws(()=>B.apply(s,observed,plan,{confirmed:true,recoveryExported:true}),/rolled-back/);assert.equal(s.getItem(B.TASK_KEY),original);
+ B.apply(s,observed,plan,{confirmed:true,recoveryExported:true});assert.equal(B.read(s).tasks[0].status,"doing");
+});

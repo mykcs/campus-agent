@@ -23,6 +23,8 @@ const T=require("../public/taskboard-core.js");
     await page.route("**/mykcs/campus-agent-data/main/data/notices.json*",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({version:2,checked_at:new Date().toISOString(),sources:[],errors:[],notices:[]})}));
     await page.addInitScript(t=>{if(localStorage.getItem("campus-agent:tasks:v1")===null)localStorage.setItem("campus-agent:tasks:v1",JSON.stringify([t]));},task);
     await page.goto(url);
+    await page.locator("#themePreference").selectOption("dark");
+    assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
     await page.locator('[data-view="progress"]').click();
     await page.locator("#progressList .workflow-open").click();
     await page.getByRole("button",{name:"缴费 → 报名 → 回执示例"}).click();
@@ -34,11 +36,25 @@ const T=require("../public/taskboard-core.js");
      await dialog.locator("#workflowStepStatus").selectOption("verified");
      await dialog.locator("#workflowEvidence").fill("Synthetic observed evidence for "+id);
      await dialog.getByRole("button",{name:"保存并记录核查"}).click();
+     assert.match(await dialog.locator("#workflowEditor").innerText(),/请先确认本人/);
+     await dialog.locator("#workflowObservationConfirmed").check();
+     await dialog.getByRole("button",{name:"保存并记录核查"}).click();
     }
     await verify("pay");
     assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
     assert.match(await dialog.locator(".workflow-next").innerText(),/正式提交报名/);
-    await page.screenshot({path:"test-results/workflow-"+label+"-unregistered.png",fullPage:true});
+    // Actual rendered contrast for each readable key element and active theme.
+    const contrast=await dialog.evaluate(root=>{
+      const lum=css=>{const rgb=css.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
+      const errors=[];for(const n of root.querySelectorAll("h2,strong,small,p,a,button,summary,select")){
+        if(!n.getClientRects().length||!n.textContent.trim()||n.disabled)continue;
+        let a=n,bg;while(a){const c=getComputedStyle(a).backgroundColor;if(c!=="rgba(0, 0, 0, 0)"&&c!=="transparent"){bg=c;break;}a=a.parentElement;}
+        if(!bg)continue;const f=lum(getComputedStyle(n).color),b=lum(bg),ratio=(Math.max(f,b)+.05)/(Math.min(f,b)+.05);
+        if(ratio<4.5)errors.push({text:n.textContent.slice(0,50),ratio});
+      }return errors;
+    });
+    assert.deepEqual(contrast,[]);
+    await page.screenshot({path:"test-results/workflow-"+label+"-dark-unregistered.png",fullPage:true});
     await verify("submit");await verify("receipt");
     assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
     await dialog.locator("#workflowReviewSummary").fill("All synthetic official requirements reviewed");
@@ -46,7 +62,9 @@ const T=require("../public/taskboard-core.js");
     await dialog.getByRole("button",{name:"确认整个申请已完成"}).click();
     assert.match(await dialog.locator(".workflow-next").innerText(),/已确认完成/);
     await dialog.getByRole("button",{name:"关闭",exact:true}).click();
-    await page.reload();await page.locator('[data-view="progress"]').click();
+    await page.reload();assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
+    await page.locator("#themePreference").selectOption("light");assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
+    await page.locator('[data-view="progress"]').click();
     assert.match(await page.locator("#progressList .workflow-summary").innerText(),/已确认完成/);
     await page.locator("#progressList .workflow-open").click();
     await dialog.getByRole("button",{name:"重新打开流程"}).click();

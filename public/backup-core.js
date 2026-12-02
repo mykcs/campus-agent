@@ -64,9 +64,23 @@
     if(rows.some(Task.hasWorkflow)!==(v.version===2))invalid("unsupported-backup-version-for-tasks");
     return {format:FORMAT,version:v.version,exportedAt:v.exportedAt,tasks:rows,follows:cleanFollows(v.follows)};
   }
+  function readRaw(storage){
+    return {taskRaw:storage.getItem(TASK_KEY),followRaw:storage.getItem(FOLLOWS_KEY)};
+  }
   function read(storage){
-    const taskRaw=storage.getItem(TASK_KEY),followRaw=storage.getItem(FOLLOWS_KEY);
+    const {taskRaw,followRaw}=readRaw(storage);
     return {taskRaw,followRaw,tasks:cleanTasks(Task.parseTaskSnapshot(taskRaw)),follows:cleanFollows(followRaw===null?DEFAULT_FOLLOWS:JSON.parse(followRaw))};
+  }
+  function inspect(storage){
+    const raw=readRaw(storage);
+    try{return {...read(storage),invalid:false};}
+    catch{return {...raw,invalid:true};}
+  }
+  // Only the two existing personal-state keys; never the model configuration.
+  // The diagnostic is NOT an importable backup and may include private data.
+  function recoveryDocument(observed){
+    if(!observed.invalid)invalid("recovery-not-needed");
+    return {format:"campus-agent-raw-recovery",version:1,taskRaw:observed.taskRaw,followRaw:observed.followRaw};
   }
   function ordered(value){
     if(Array.isArray(value))return value.map(ordered);
@@ -76,6 +90,14 @@
   function canonical(o){return JSON.stringify(ordered(o));}
   function preview(current,incoming,mode="merge"){
     if(!["merge","replace"].includes(mode))invalid("invalid-mode");
+    if(current.invalid){
+      if(mode!=="replace")invalid("invalid-local-state-replace-only");
+      // The corrupted snapshot cannot prove whether older completion is still valid.
+      // Restore the recoverable checklist, but never silently certify completion.
+      const rows=cleanTasks(incoming.tasks);
+      const tasks=rows.map(row=>row.status==="done"?Task.transitionTaskStatus(row,"doing"):row);
+      return {tasks,follows:cleanFollows(incoming.follows),mode,recovery:true,reopened:rows.filter(row=>row.status==="done").length,added:tasks.length,identical:0,conflicts:0,removed:null};
+    }
     const a=cleanTasks(current.tasks),b=cleanTasks(incoming.tasks),f=cleanFollows(current.follows),g=cleanFollows(incoming.follows);
     const existing=new Map(a.map(x=>[x.id,x]));
     let added=0,identical=0,conflicts=0;
@@ -84,16 +106,36 @@
       else if(canonical(existing.get(row.id))===canonical(row))identical++;
       else conflicts++;
     }
-    const tasks=mode==="replace"?b:[...existing.values()];
+    let reopened=0;
+    const tasks=mode==="replace"?b.map(row=>{
+      const old=a.find(item=>item.id===row.id);
+      if(old&&Task.hasWorkflow(old)&&!Task.hasWorkflow(row))invalid("workflow-downgrade");
+      // A different completed workflow from an older backup is not evidence
+      // that the current requirements were reviewed. Require confirmation again.
+      if(old&&Task.hasWorkflow(old)&&Task.hasWorkflow(row)&&row.status==="done"&&canonical(old.workflow)!==canonical(row.workflow)){
+        reopened++;return Task.transitionTaskStatus(row,"doing");
+      }
+      return row;
+    }):[...existing.values()];
     const follows=mode==="replace"?g:cleanFollows(Object.fromEntries(Object.keys(f).map(k=>[k,[...new Set([...f[k],...g[k]])]])));
     if(tasks.length>MAX_TASKS)invalid("task-limit");
-    return {tasks,follows,added,identical,conflicts,mode,removed:mode==="replace"?a.filter(x=>!b.some(y=>y.id===x.id)).length:0};
+    return {tasks,follows,added,identical,conflicts,mode,reopened,removed:mode==="replace"?a.filter(x=>!b.some(y=>y.id===x.id)).length:0};
   }
-  function apply(storage,observed,plan,{confirmed=false}={}){
+  function apply(storage,observed,plan,{confirmed=false,recoveryExported=false}={}){
     if(!confirmed)invalid("confirmation-required");
-    const before=read(storage);
-    if(before.taskRaw!==observed.taskRaw||before.followRaw!==observed.followRaw)invalid("local-state-changed");
+    const before=inspect(storage);
+    if(before.taskRaw!==observed.taskRaw||before.followRaw!==observed.followRaw||!!before.invalid!==!!observed.invalid)invalid("local-state-changed");
+    if(before.invalid&&(!plan.recovery||plan.mode!=="replace"||!recoveryExported))invalid("recovery-export-required");
     const tasks=cleanTasks(plan.tasks),follows=cleanFollows(plan.follows);
+    if(before.invalid&&tasks.some(row=>row.status==="done"))invalid("recovery-reconfirmation-required");
+    if(!before.invalid){
+      const byId=new Map(before.tasks.map(row=>[row.id,row]));
+      for(const row of tasks){
+        const old=byId.get(row.id);
+        if(old&&Task.hasWorkflow(old)&&!Task.hasWorkflow(row))invalid("workflow-downgrade");
+        if(old&&Task.hasWorkflow(old)&&Task.hasWorkflow(row)&&row.status==="done"&&canonical(old.workflow)!==canonical(row.workflow))invalid("workflow-reconfirmation-required");
+      }
+    }
     try{
       storage.setItem(TASK_KEY,JSON.stringify(tasks));storage.setItem(FOLLOWS_KEY,JSON.stringify(follows));
     }catch{
@@ -106,5 +148,5 @@
       invalid(rollback?"write-failed-rolled-back":"write-failed-rollback-uncertain");
     }
   }
-  return {FORMAT,MAX_BYTES,TASK_KEY,FOLLOWS_KEY,document,parse,read,preview,apply};
+  return {FORMAT,MAX_BYTES,TASK_KEY,FOLLOWS_KEY,document,parse,read,inspect,recoveryDocument,preview,apply};
 });
