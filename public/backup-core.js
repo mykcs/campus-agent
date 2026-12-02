@@ -5,7 +5,7 @@
   if(common)module.exports=api;if(root)root.CampusBackup=api;
 })(typeof globalThis!=="undefined"?globalThis:null,function(Task,Sources){
   "use strict";
-  const TASK_KEY="campus-agent:tasks:v1",FOLLOWS_KEY="campus-agent:follows:v1";
+  const TASK_KEY=Task.TASK_KEY,FOLLOWS_KEY="campus-agent:follows:v1";
   const FORMAT="campus-agent-local-backup",MAX_BYTES=2*1024*1024,MAX_TASKS=300;
   const DEFAULT_FOLLOWS={schools:[],departments:["zju-ai"],topics:[]};
   const TOPICS=Sources.TOPIC_IDS||["scholarships","admissions","teaching"];
@@ -18,6 +18,10 @@
     const out={};
     for(const key of Object.keys(row)){
       if(key==="startIsTracking"){if(typeof row[key]!=="boolean")invalid("invalid-task");out[key]=row[key];continue;}
+      if(key==="workflow"){
+        // Task.validateTask already enforces the nested schema and completion invariant.
+        out.workflow=JSON.parse(JSON.stringify(row.workflow));continue;
+      }
       if(!Object.hasOwn(fields,key))invalid("unsupported-task-field");
       const value=row[key];
       if(key==="completedAt"&&value===null){out[key]=null;continue;}
@@ -32,7 +36,8 @@
   function cleanTasks(rows){
     if(!Array.isArray(rows)||rows.length>MAX_TASKS)invalid("invalid-task-count");
     const seen=new Set();
-    return rows.map(row=>{const v=cleanTask(row);if(seen.has(v.id))invalid("duplicate-task-id");seen.add(v.id);return v;});
+    const out=Array.from(rows,row=>{const v=cleanTask(row);if(seen.has(v.id))invalid("duplicate-task-id");seen.add(v.id);return v;});
+    Task.validateTaskSnapshot(out);return out;
   }
   function cleanFollows(f){
     if(!plain(f)||Object.keys(f).some(k=>!["schools","departments","topics"].includes(k)))invalid("invalid-follows");
@@ -46,19 +51,29 @@
     return result;
   }
   function document(tasks,follows,{now=new Date()}={}){
-    return {format:FORMAT,version:1,exportedAt:now.toISOString(),tasks:cleanTasks(tasks),follows:cleanFollows(follows)};
+    const rows=cleanTasks(tasks);
+    const out={format:FORMAT,version:rows.some(Task.hasWorkflow)?2:1,exportedAt:now.toISOString(),tasks:rows,follows:cleanFollows(follows)};
+    if(new TextEncoder().encode(JSON.stringify(out,null,2)+"\n").length>MAX_BYTES)invalid("file-too-large");
+    return out;
   }
   function parse(text){
     if(typeof text!=="string"||new TextEncoder().encode(text).byteLength>MAX_BYTES)invalid("file-too-large");
     let v;try{v=JSON.parse(text);}catch{invalid("invalid-json");}
-    if(!plain(v)||v.format!==FORMAT||v.version!==1||Object.keys(v).some(k=>!["format","version","exportedAt","tasks","follows"].includes(k))||typeof v.exportedAt!=="string"||!Number.isFinite(Date.parse(v.exportedAt)))invalid("unsupported-backup");
-    return {format:FORMAT,version:1,exportedAt:v.exportedAt,tasks:cleanTasks(v.tasks),follows:cleanFollows(v.follows)};
+    if(!plain(v)||v.format!==FORMAT||![1,2].includes(v.version)||Object.keys(v).some(k=>!["format","version","exportedAt","tasks","follows"].includes(k))||typeof v.exportedAt!=="string"||!Number.isFinite(Date.parse(v.exportedAt)))invalid("unsupported-backup");
+    const rows=cleanTasks(v.tasks);
+    if(rows.some(Task.hasWorkflow)!==(v.version===2))invalid("unsupported-backup-version-for-tasks");
+    return {format:FORMAT,version:v.version,exportedAt:v.exportedAt,tasks:rows,follows:cleanFollows(v.follows)};
   }
   function read(storage){
     const taskRaw=storage.getItem(TASK_KEY),followRaw=storage.getItem(FOLLOWS_KEY);
-    return {taskRaw,followRaw,tasks:cleanTasks(taskRaw===null?[]:JSON.parse(taskRaw)),follows:cleanFollows(followRaw===null?DEFAULT_FOLLOWS:JSON.parse(followRaw))};
+    return {taskRaw,followRaw,tasks:cleanTasks(Task.parseTaskSnapshot(taskRaw)),follows:cleanFollows(followRaw===null?DEFAULT_FOLLOWS:JSON.parse(followRaw))};
   }
-  function canonical(o){return JSON.stringify(Object.fromEntries(Object.keys(o).sort().map(k=>[k,o[k]])));}
+  function ordered(value){
+    if(Array.isArray(value))return value.map(ordered);
+    if(plain(value))return Object.fromEntries(Object.keys(value).sort().map(k=>[k,ordered(value[k])]));
+    return value;
+  }
+  function canonical(o){return JSON.stringify(ordered(o));}
   function preview(current,incoming,mode="merge"){
     if(!["merge","replace"].includes(mode))invalid("invalid-mode");
     const a=cleanTasks(current.tasks),b=cleanTasks(incoming.tasks),f=cleanFollows(current.follows),g=cleanFollows(incoming.follows);
