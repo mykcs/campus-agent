@@ -26,18 +26,18 @@
   }
   function summary(task,compact=false){
     const box=el("div","workflow-summary");
-    if(!Core.hasWorkflow(task)){box.append(button("启用流程监管",()=>open(task.id),"task-secondary workflow-open"));return box;}
+    if(!Core.hasWorkflow(task)){const trigger=button("启用流程监管",()=>open(task.id),"task-secondary workflow-open");trigger.dataset.workflowTask=task.id;box.append(trigger);return box;}
     const result=W.evaluateWorkflow(task.workflow);
     box.append(el("strong","",nextText(task,result)),el("small","",result.verifiedCount+" / "+result.requiredCount+" 项必需步骤已核实（与截止时间进度无关）"));
     const reminder=reminderText(task);if(reminder)box.append(el("p","",reminder));
-    box.append(button(compact?"继续核查":"查看流程监管",()=>open(task.id),"task-secondary workflow-open"));return box;
+    const trigger=button(compact?"继续核查":"查看流程监管",()=>open(task.id),"task-secondary workflow-open");trigger.dataset.workflowTask=task.id;box.append(trigger);return box;
   }
   let activeId=null,snapshot=null,dialog,content,feedback,editing=null;
   function ensureDialog(){
     if(dialog)return;
     dialog=el("dialog","modal workflow-modal");dialog.id="workflowDialog";dialog.setAttribute("aria-labelledby","workflowTitle");
     content=el("div","modal-content");dialog.append(content);document.body.append(dialog);
-    dialog.addEventListener("close",()=>{activeId=null;snapshot=null;editing=null;});
+    dialog.addEventListener("close",()=>{const id=activeId;activeId=null;snapshot=null;editing=null;[...document.querySelectorAll("[data-workflow-task]")].find(n=>n.dataset.workflowTask===id&&n.getClientRects().length)?.focus();});
   }
   function report(text){if(feedback)feedback.textContent=text;}
   function mutate(operation){
@@ -72,6 +72,9 @@
       const l=el("label");const c=el("input");c.type="checkbox";c.name="workflowDependency";c.value=other.id;c.checked=s.dependsOn.includes(other.id);l.append(c,document.createTextNode(other.label));dep.append(l);
     }
     form.append(dep);
+    const observation=el("input");observation.type="checkbox";observation.id="workflowObservationConfirmed";
+    const observationLabel=el("label","task-confirm");observationLabel.append(observation,el("span","","本人已核对本次证据与上述要求相符（AI 建议不算证据）。"));form.append(observationLabel);
+    for(const control of [label,source,req,status,evidence,exclusion,dep])control.addEventListener("input",()=>{observation.checked=false;});
     const error=el("p","form-feedback");error.setAttribute("role","alert");form.append(error);
     const actions=el("div","workflow-row-actions");const save=el("button","primary-button","保存并记录核查");save.type="submit";
     actions.append(save,button("取消编辑",()=>{editing=null;renderDialog();}));form.append(actions);
@@ -81,6 +84,7 @@
       if(!label.value.trim()||!source.value.trim()){error.textContent="请填写步骤和依据。";return;}
       if(requirement==="not-applicable"&&!exclusion.value.trim()){error.textContent="请核对并填写不适用的证据。";return;}
       if(status.value==="verified"&&!evidence.value.trim()){error.textContent="已核实必须有本人观察的证据。";return;}
+      if((status.value==="verified"||requirement==="not-applicable")&&!observation.checked){error.textContent="请先确认本人已核对本次证据。";return;}
       const update={...s,label:label.value.trim(),source:source.value.trim(),requirement,status:status.value,
         dependsOn:[...dep.querySelectorAll("input:checked")].map(x=>x.value),
         evidence:evidence.value.trim()?{kind:s.finalOutcome?"official-confirmation":"user-observation",summary:evidence.value.trim(),checkedAt}:null,
@@ -133,9 +137,10 @@
     snapshot=board().getTask(activeId);
     content.replaceChildren();
     const heading=el("div","modal-heading"),text=el("div");
-    const h=el("h2","","流程监管器");h.id="workflowTitle";text.append(h,el("p","",snapshot?.title||"任务不可用"));
+    const h=el("h2","","流程监管器");h.id="workflowTitle";h.tabIndex=-1;text.append(h,el("p","",snapshot?.title||"任务不可用"));
     const close=button("关闭",()=>dialog.close(),"secondary-button");heading.append(text,close);content.append(heading);
     feedback=el("p","form-feedback",message);feedback.setAttribute("role","status");content.append(feedback);
+    if(dialog.open&&editing===null)h.focus({preventScroll:true});
     if(!snapshot){report("任务已移除或本地数据不可读。");return;}
     const task=snapshot;
     const a=el("a","task-calendar-link","打开学校官方原文");a.href=task.officialUrl;a.target="_blank";a.rel="noopener noreferrer";content.append(a);

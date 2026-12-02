@@ -34,6 +34,9 @@ const T=require("../public/taskboard-core.js");
      await dialog.locator("#workflowStepStatus").selectOption("verified");
      await dialog.locator("#workflowEvidence").fill("Synthetic observed evidence for "+id);
      await dialog.getByRole("button",{name:"保存并记录核查"}).click();
+     assert.match(await dialog.locator("#workflowEditor").innerText(),/请先确认本人/);
+     await dialog.locator("#workflowObservationConfirmed").check();
+     await dialog.getByRole("button",{name:"保存并记录核查"}).click();
     }
     await verify("pay");
     assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);

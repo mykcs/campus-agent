@@ -5,6 +5,11 @@
     <label class="field">导入方式<select id="backupMode"><option value="merge">合并（保留本机冲突项）</option><option value="replace">替换全部本机任务与关注</option></select></label>
     <p id="backupPreview" class="help-text" role="status">选择备份文件后先预览。</p>
     <label class="task-confirm"><input type="checkbox" id="backupConfirmed" required><span>我已阅读预览，同意所选导入方式；替换会删除未保存在备份中的本机记录。</span></label>
+    <div id="backupRecovery" hidden>
+      <p class="help-text">本机记录无法通过校验。恢复前请先下载原始记录（可能包含个人数据，请勿分享）。恢复采用全部替换，备份内已完成事项须重新确认。</p>
+      <button id="downloadRecovery" type="button" class="secondary-button">下载原始记录用于恢复</button>
+      <label class="task-confirm"><input id="recoverySaved" type="checkbox"><span>我已经妥善保存原始记录，了解替换会覆盖损坏的本机任务与关注。</span></label>
+    </div>
     <p id="backupFeedback" class="form-feedback" role="status"></p>
     <div class="modal-actions"><button id="applyBackup" type="submit" class="primary-button" disabled>确认导入</button></div>
   </form>
