@@ -153,6 +153,8 @@
       const row=el("section","workflow-row");row.dataset.stepId=step.id;
       const state=result.steps.find(x=>x.id===step.id)?.state;
       row.append(el("strong","",step.label),el("small","",(reqLabels[step.requirement]||"待核实")+" · "+(states[state]||"待核实")+(step.finalOutcome?" · 最终结果":"")),el("small","",step.source));
+      const sourceUrl=window.CampusSources?.officialURL(step.source.split("\n")[0].trim());
+      if(sourceUrl){const sourceLink=el("a","task-calendar-link","查看该步骤的官方来源 ↗");sourceLink.href=sourceUrl;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";row.append(sourceLink);}
       if(step.evidence)row.append(el("small","","证据："+step.evidence.summary+" · "+CampusDisplay.instant(step.evidence.checkedAt)));
       if(step.applicabilityEvidence)row.append(el("small","","不适用依据："+step.applicabilityEvidence.summary+" · "+CampusDisplay.instant(step.applicabilityEvidence.checkedAt)));
       const actions=el("div","workflow-row-actions");
