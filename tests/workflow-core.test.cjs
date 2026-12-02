@@ -1,0 +1,24 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const core=require('../public/workflow-core.js');
+(function registerTests(test,assert,core){
+  const T="2026-12-02T18:30:00Z", L="2026-12-02T18:40:00Z";
+  const evidence=(kind="user-observation",checkedAt=T)=>({kind,summary:"Synthetic evidence",checkedAt});
+  const step=(id,extra={})=>({id,label:id,requirement:"required",source:"Synthetic public requirement",dependsOn:[],status:"todo",evidence:null,applicabilityEvidence:null,finalOutcome:false,...extra});
+  const workflow=(extra={})=>({version:1,steps:[step("pay",{status:"verified",evidence:evidence()}),step("submit",{dependsOn:["pay"]}),step("receipt",{dependsOn:["submit"],finalOutcome:true})],review:null,confirmation:null,...extra});
+  const completeSteps=()=>[step("pay",{status:"verified",evidence:evidence()}),step("submit",{dependsOn:["pay"],status:"verified",evidence:evidence()}),step("receipt",{dependsOn:["submit"],finalOutcome:true,status:"verified",evidence:evidence("official-confirmation")})];
+  const reviewed=()=>workflow({steps:completeSteps(),review:{checkedAt:T,summary:"Reviewed requirements against official instructions"}});
+  test("payment alone cannot complete registration",()=>{const r=core.evaluateWorkflow(workflow());assert.equal(r.complete,false);assert.equal(r.verifiedCount,1);assert.equal(r.next.id,"submit");assert.equal(r.steps[2].state,"blocked");assert.throws(()=>core.confirmWorkflow(workflow(),T));});
+  test("form submission without official final evidence is incomplete",()=>{const w=workflow();w.steps[1]={...w.steps[1],status:"verified",evidence:evidence()};const r=core.evaluateWorkflow(w);assert.equal(r.next.id,"receipt");assert.equal(r.complete,false);});
+  test("final outcome requires an official-confirmation observation",()=>{const w=reviewed();w.steps[2].evidence=evidence();assert.equal(core.validateWorkflow(w),false);});
+  test("unreviewed applicability blocks closure even when other steps verified",()=>{const w=reviewed();w.steps.unshift(step("attachment",{requirement:"unknown"}));assert.equal(core.evaluateWorkflow(w).next.id,"attachment");assert.equal(core.evaluateWorkflow(w).canConfirm,false);});
+  test("excluded conditional step needs applicability evidence",()=>{const w=reviewed();w.steps.unshift(step("attachment",{requirement:"not-applicable"}));assert.equal(core.validateWorkflow(w),false);w.steps[0].applicabilityEvidence=evidence();assert.equal(core.evaluateWorkflow(w).canConfirm,true);});
+  test("missing evidence and blank source are invalid",()=>{const a=reviewed();a.steps[0].evidence=null;assert.equal(core.validateWorkflow(a),false);const b=reviewed();b.steps[0].source=" ";assert.equal(core.validateWorkflow(b),false);});
+  test("unknown dependency, cycle and duplicate identifiers fail closed",()=>{for(const deps of [["missing"],["pay"]]){const w=workflow();w.steps[0].dependsOn=deps;assert.equal(core.evaluateWorkflow(w).valid,false);}const w=workflow();w.steps[1].id="pay";assert.equal(core.validateWorkflow(w),false);});
+  test("verified child cannot bypass incomplete prerequisite",()=>{const w=reviewed();w.steps[0].status="todo";assert.equal(core.evaluateWorkflow(w).steps[2].state,"blocked");assert.equal(core.evaluateWorkflow(w).canConfirm,false);});
+  test("all verified still requires current review and explicit confirmation",()=>{const w=reviewed();assert.equal(core.evaluateWorkflow(w).complete,false);assert.equal(core.evaluateWorkflow(w).canConfirm,true);assert.equal(core.evaluateWorkflow(core.confirmWorkflow(w,T)).complete,true);const noReview={...w,review:null};assert.equal(core.evaluateWorkflow(noReview).next.kind,"review-requirements");assert.throws(()=>core.confirmWorkflow(noReview,T));});
+  test("later evidence invalidates earlier review",()=>{const w=reviewed();w.steps[0].evidence=evidence("user-observation",L);assert.equal(core.evaluateWorkflow(w).canConfirm,false);});
+  test("editing a confirmed workflow reopens it and invalidates review",()=>{const w=core.confirmWorkflow(reviewed(),T);const updated=core.replaceStep(w,"submit",{status:"unknown",evidence:null});assert.equal(updated.confirmation,null);assert.equal(updated.review,null);assert.equal(core.evaluateWorkflow(updated).complete,false);assert.equal(core.evaluateWorkflow(w).complete,true);});
+  test("serialized state is deterministic and does not need a model",()=>{const w=core.confirmWorkflow(reviewed(),T);assert.deepEqual(core.evaluateWorkflow(JSON.parse(JSON.stringify(w))),core.evaluateWorkflow(w));});
+  test("invalid timestamp, unknown fields, and absence of final outcome fail closed",()=>{const w=reviewed();w.steps[0].evidence.checkedAt="2026-02-30T12:00:00Z";assert.equal(core.validateWorkflow(w),false);const x=reviewed();x.steps[0].extra=true;assert.equal(core.validateWorkflow(x),false);const y=reviewed();y.steps[2].finalOutcome=false;assert.equal(core.validateWorkflow(y),false);});
+})(test,assert,core);
