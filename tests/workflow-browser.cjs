@@ -55,6 +55,39 @@ const T=require("../public/taskboard-core.js");
     assert.ok(sizes.scroll<=sizes.width&&sizes.dialog<=sizes.dialogWidth+1,JSON.stringify(sizes));
     await page.screenshot({path:"test-results/workflow-"+label+"-reopen.png",fullPage:true});
     console.log(label+" manual workflow PASS");
+    if(label==="desktop"){
+      const proposal=require("./fixtures/workflow-public-example.json");
+      await dialog.locator("summary").filter({hasText:"AI 深度核查"}).click();
+      const before=await page.evaluate(()=>localStorage.getItem("campus-agent:tasks:v1"));
+      const hostile=JSON.parse(JSON.stringify(proposal));hostile.steps[0].status="verified";
+      await dialog.locator("#workflowProposalJSON").fill(JSON.stringify(hostile));
+      await dialog.getByRole("button",{name:"校验并预览 AI 提案"}).click();
+      assert.match(await dialog.innerText(),/提案无效/);
+      assert.equal(await page.evaluate(()=>localStorage.getItem("campus-agent:tasks:v1")),before);
+      await dialog.locator("#workflowProposalJSON").fill(JSON.stringify(proposal));
+      await dialog.getByRole("button",{name:"校验并预览 AI 提案"}).click();
+      assert.match(await dialog.innerText(),/不会替换现有清单/);
+      assert.equal(await dialog.getByRole("button",{name:"导入未核实清单"}).isDisabled(),true);
+      assert.equal(await page.evaluate(()=>localStorage.getItem("campus-agent:tasks:v1")),before);
+      await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+      // Isolated browser fixture only; not a real personal task.
+      await page.evaluate(t=>localStorage.setItem("campus-agent:tasks:v1",JSON.stringify([t])),{...task,id:"task_ai_browser",officialUrl:proposal.steps[0].sourceUrl});
+      await page.reload();await page.locator('[data-view="progress"]').click();
+      await page.locator("#progressList .workflow-open").click();
+      await dialog.locator("summary").filter({hasText:"AI 深度核查"}).click();
+      await dialog.locator("#workflowProposalJSON").fill(JSON.stringify(proposal));
+      await dialog.getByRole("button",{name:"校验并预览 AI 提案"}).click();
+      assert.match(await dialog.innerText(),/6 项待核实 · 0 项已核实/);
+      assert.equal(await dialog.getByRole("button",{name:"导入未核实清单"}).isDisabled(),true);
+      await dialog.locator("#workflowProposalReviewed").check();
+      await dialog.getByRole("button",{name:"导入未核实清单"}).click();
+      const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem("campus-agent:tasks:v1"))[0]);
+      assert.ok(imported.workflow.steps.every(s=>s.status==="unknown"&&s.evidence===null));
+      assert.equal(imported.status,"doing");
+      assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
+      await page.screenshot({path:"test-results/workflow-desktop-ai-import.png",fullPage:true});
+      console.log("desktop AI proposal review / negative imports PASS");
+    }
    }finally{await browser.close();}
   }
   assert.deepEqual(errors,[]);

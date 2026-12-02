@@ -92,6 +92,43 @@
     });
     body.append(form);label.focus();
   }
+  function proposalPanel(task){
+    const P=window.CampusWorkflowProposal;
+    if(!P)return null;
+    const section=el("details","workflow-row");section.append(el("summary","","AI 深度核查（可选）"));
+    section.append(el("p","task-footnote","只复制核查指令；网站不会自动访问学校系统或调用模型。由你选择并脱敏提供公开材料，勿包含身份号码、账号、支付记录、凭据等。AI 提案不代表已核实。"));
+    const prompt=area("workflowPrompt",P.prompt(task),20000);prompt.readOnly=true;
+    const copied=el("p","form-feedback");copied.setAttribute("role","status");
+    section.append(field("发送给你自己的 AI 的核查指令",prompt),button("复制 AI 核查指令",async()=>{
+      try{await navigator.clipboard.writeText(prompt.value);copied.textContent="已复制指令。";}catch{prompt.focus();prompt.select();copied.textContent="无法自动复制，请手动复制已选文本。";}
+    }),copied);
+    const raw=area("workflowProposalJSON","",P.MAX_BYTES);
+    section.append(field("粘贴 AI 返回的 JSON（脱敏）",raw));
+    const preview=el("div","workflow-row"),error=el("p","form-feedback");error.setAttribute("role","alert");
+    let candidate=null;
+    const confirmLabel=el("label","task-confirm"),ack=el("input");ack.type="checkbox";ack.id="workflowProposalReviewed";ack.disabled=true;
+    confirmLabel.append(ack,el("span","","我已逐项核对提案来源和适用性，明白导入的步骤仍须本人核实。"));
+    const apply=button("导入未核实清单",()=>{
+      if(!candidate||!ack.checked||Core.hasWorkflow(task))return;
+      mutate((t,expected)=>board().setWorkflow(t.id,candidate.workflow,expected));
+    },"primary-button");apply.disabled=true;
+    const reset=()=>{candidate=null;ack.checked=false;ack.disabled=true;apply.disabled=true;preview.replaceChildren();error.textContent="";};
+    raw.addEventListener("input",reset);
+    ack.addEventListener("change",()=>{apply.disabled=!candidate||!ack.checked||Core.hasWorkflow(task);});
+    section.append(button("校验并预览 AI 提案",()=>{
+      reset();
+      try{
+        candidate=P.parse(raw.value);
+        preview.append(el("strong","",candidate.workflow.steps.length+" 项待核实 · 0 项已核实"));
+        for(const step of candidate.workflow.steps){
+          preview.append(el("p","",step.label),el("small","",step.source));
+        }
+        if(Core.hasWorkflow(task))error.textContent="此任务已有证据。不会替换现有清单；请根据预览手动补充或编辑步骤。";
+        else ack.disabled=false;
+      }catch{error.textContent="提案无效、超出限制、依赖循环或来源不符合要求。原任务没有改变；可以继续手动核查。";}
+    }),preview,error,confirmLabel,apply);
+    return section;
+  }
   function renderDialog(message=""){
     snapshot=board().getTask(activeId);
     content.replaceChildren();
@@ -106,7 +143,7 @@
       content.append(el("p","task-footnote","示例只用于建立清单，不代表学校要求。请以原文为准逐项核对；不会自动提交或缴费。"));
       const options=el("div","workflow-row-actions");
       options.append(button("从空清单开始",()=>createWorkflow(task,false)),button("缴费 → 报名 → 回执示例",()=>createWorkflow(task,true)));
-      content.append(options);return;
+      content.append(options);const proposal=proposalPanel(task);if(proposal)content.append(proposal);return;
     }
     const result=W.evaluateWorkflow(task.workflow),next=el("div","workflow-next");
     next.append(el("strong","",nextText(task,result)),el("p","",result.verifiedCount+" / "+result.requiredCount+" 项必需步骤已核实"));
@@ -116,6 +153,8 @@
       const row=el("section","workflow-row");row.dataset.stepId=step.id;
       const state=result.steps.find(x=>x.id===step.id)?.state;
       row.append(el("strong","",step.label),el("small","",(reqLabels[step.requirement]||"待核实")+" · "+(states[state]||"待核实")+(step.finalOutcome?" · 最终结果":"")),el("small","",step.source));
+      const sourceUrl=window.CampusSources?.officialURL(step.source.split("\n")[0].trim());
+      if(sourceUrl){const sourceLink=el("a","task-calendar-link","查看该步骤的官方来源 ↗");sourceLink.href=sourceUrl;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";row.append(sourceLink);}
       if(step.evidence)row.append(el("small","","证据："+step.evidence.summary+" · "+CampusDisplay.instant(step.evidence.checkedAt)));
       if(step.applicabilityEvidence)row.append(el("small","","不适用依据："+step.applicabilityEvidence.summary+" · "+CampusDisplay.instant(step.applicabilityEvidence.checkedAt)));
       const actions=el("div","workflow-row-actions");
@@ -128,6 +167,7 @@
       row.append(actions);content.append(row);
     }
     content.append(button("添加步骤",()=>{editing="new";renderDialog();}));
+    const proposal=proposalPanel(task);if(proposal)content.append(proposal);
     const reminders=el("section","workflow-row");reminders.append(el("strong","","本地复查提醒"),el("p","task-footnote","只在打开或返回页面时检查，不是后台推送。"+reminderText(task)));
     const cadence=select("workflowCadence",[[0,"停用"],[60,"每小时"],[360,"每6小时"],[1440,"每天"],[4320,"每3天"]],task.workflowReminder?.intervalMinutes??1440);
     cadence.addEventListener("change",()=>mutate((t,expected)=>board().setReminder(t.id,Number(cadence.value),expected)));
