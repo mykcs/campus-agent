@@ -42,6 +42,8 @@ const T=require("../public/taskboard-core.js");
      await dialog.getByRole("button",{name:"保存并记录核查"}).click();
     }
     await verify("pay");
+    const visibleNext=await dialog.evaluate(el=>{const next=el.querySelector(".workflow-next").getBoundingClientRect(),outer=el.getBoundingClientRect();return {scroll:el.scrollTop,nextVisible:next.top>=outer.top&&next.bottom<=outer.bottom,focus:document.activeElement.id};});
+    assert.ok(visibleNext.scroll<=1&&visibleNext.nextVisible&&visibleNext.focus==="workflowTitle",JSON.stringify(visibleNext));
     assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
     assert.match(await dialog.locator(".workflow-next").innerText(),/正式提交报名/);
     // Actual rendered contrast for each readable key element and active theme.

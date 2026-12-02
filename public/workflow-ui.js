@@ -40,11 +40,16 @@
     dialog.addEventListener("close",()=>{const id=activeId;activeId=null;snapshot=null;editing=null;[...document.querySelectorAll("[data-workflow-task]")].find(n=>n.dataset.workflowTask===id&&n.getClientRects().length)?.focus();});
   }
   function report(text){if(feedback)feedback.textContent=text;}
+  function focusOverview(){
+    if(!dialog?.open)return;
+    content.querySelector("#workflowTitle")?.focus({preventScroll:true});
+    dialog.scrollTop=0;
+  }
   function mutate(operation){
     if(!snapshot)return false;
     const ok=operation(snapshot,JSON.stringify(snapshot));
-    if(!ok){editing=null;renderDialog("任务已改变或当前证据不满足要求。请重新核对；未覆盖其他记录。");return false;}
-    editing=null;renderDialog();return true;
+    if(!ok){editing=null;renderDialog("任务已改变或当前证据不满足要求。请重新核对；未覆盖其他记录。");focusOverview();return false;}
+    editing=null;renderDialog();focusOverview();return true;
   }
   function blankStep(id,label,source,extra={}){
     return {id,label,source,requirement:"unknown",dependsOn:[],status:"todo",evidence:null,applicabilityEvidence:null,finalOutcome:false,...extra};
@@ -189,6 +194,6 @@
     confirmButton.disabled=!result.canConfirm;
     const buttons=el("div","workflow-row-actions");buttons.append(check,confirmButton);review.append(buttons);content.append(review);
   }
-  function open(id){ensureDialog();activeId=id;editing=null;renderDialog();if(!dialog.open)dialog.showModal();}
+  function open(id){ensureDialog();activeId=id;editing=null;renderDialog();if(!dialog.open)dialog.showModal();focusOverview();}
   window.CampusWorkflowUI={summary,open};
 })();
