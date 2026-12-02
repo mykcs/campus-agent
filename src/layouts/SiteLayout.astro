@@ -16,6 +16,7 @@ const { title, description, app = false } = Astro.props;
   <link rel="alternate" type="text/plain" href="/llms.txt">
   {app && <link rel="manifest" href="/manifest.webmanifest">}
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script is:inline src="/theme.js" defer></script>
   <link rel="stylesheet" href="/styles.css">
   <slot name="head" />
 </head>

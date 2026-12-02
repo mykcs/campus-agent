@@ -23,6 +23,9 @@ const T=require("../public/taskboard-core.js");
     await page.route("**/mykcs/campus-agent-data/main/data/notices.json*",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({version:2,checked_at:new Date().toISOString(),sources:[],errors:[],notices:[]})}));
     await page.addInitScript(t=>{if(localStorage.getItem("campus-agent:tasks:v1")===null)localStorage.setItem("campus-agent:tasks:v1",JSON.stringify([t]));},task);
     await page.goto(url);
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).lineHeight),"26.4px");
+    await page.locator("#themePreference").click();await page.locator("#themePreference").click();
+    assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
     await page.locator('[data-view="progress"]').click();
     await page.locator("#progressList .workflow-open").click();
     await page.getByRole("button",{name:"缴费 → 报名 → 回执示例"}).click();
@@ -41,7 +44,63 @@ const T=require("../public/taskboard-core.js");
     await verify("pay");
     assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
     assert.match(await dialog.locator(".workflow-next").innerText(),/正式提交报名/);
-    await page.screenshot({path:"test-results/workflow-"+label+"-unregistered.png",fullPage:true});
+    // Actual rendered contrast for each readable key element and active theme.
+    const contrast=await dialog.evaluate(root=>{
+      const lum=css=>{const rgb=css.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
+      const errors=[];for(const n of root.querySelectorAll("h2,strong,small,p,a,button,summary,select")){
+        if(!n.getClientRects().length||!n.textContent.trim()||n.disabled)continue;
+        let a=n,bg;while(a){const c=getComputedStyle(a).backgroundColor;if(c!=="rgba(0, 0, 0, 0)"&&c!=="transparent"){bg=c;break;}a=a.parentElement;}
+        if(!bg)continue;const f=lum(getComputedStyle(n).color),b=lum(bg),ratio=(Math.max(f,b)+.05)/(Math.min(f,b)+.05);
+        if(ratio<4.5)errors.push({text:n.textContent.slice(0,50),ratio});
+      }return errors;
+    });
+    assert.deepEqual(contrast,[]);
+    await page.screenshot({path:"test-results/workflow-"+label+"-dark-unregistered.png",fullPage:true});
+    // Exercise actual reminder controls before restoring the in-progress workflow.
+    await dialog.locator("#workflowCadence").selectOption("60");
+    await dialog.getByRole("button",{name:"记录本次复查"}).click();
+    assert.match(await dialog.innerText(),/下次复查/);
+    await dialog.locator("#workflowCadence").selectOption("0");
+    assert.match(await dialog.innerText(),/本地复查提醒已停用/);
+    await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+    assert.equal(await page.locator("#todayTaskBoard .workflow-open").count()+await page.locator("#progressList .workflow-open").count(),2);
+    const beforeBackup=await page.evaluate(()=>JSON.parse(localStorage.getItem("campus-agent:tasks:v1"))[0]);
+    const pendingDownload=page.waitForEvent("download");await page.locator("#exportBackup").click();
+    const download=await pendingDownload;let backupText="";for await(const chunk of await download.createReadStream())backupText+=chunk.toString();
+    const backup=JSON.parse(backupText);assert.equal(backup.version,2);assert.deepEqual(backup.tasks,[beforeBackup]);assert.equal(beforeBackup.workflowReminder.intervalMinutes,0);
+    if(label==="desktop"){
+      // An old backup must not replace the same in-progress task with a legacy done flag.
+      const old={...task,status:"done",completedAt:new Date().toISOString()},legacy={...backup,version:1,tasks:[old]};
+      await page.locator("#openBackup").click();
+      await page.locator("#backupFile").setInputFiles({name:"legacy.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(legacy))});
+      await page.locator("#backupMode").selectOption("replace");
+      await page.locator("#backupConfirmed").check();
+      assert.equal(await page.locator("#applyBackup").isDisabled(),true);assert.match(await page.locator("#backupFeedback").innerText(),/禁止替换/);
+      await page.locator("#closeBackup").click();
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("campus-agent:tasks:v1"))[0]),beforeBackup);
+      // Simulate corrupt state only in this disposable test browser. Recover original bytes, then v2 backup.
+      await page.evaluate(()=>localStorage.setItem("campus-agent:tasks:v1","{broken"));
+      await page.reload();await page.locator('[data-view="progress"]').click();
+      assert.equal(await page.locator("#taskStorageNotice").isVisible(),true);
+      await page.locator("#openBackup").click();
+      await page.locator("#backupFile").setInputFiles({name:"workflow-v2.json",mimeType:"application/json",buffer:Buffer.from(backupText)});
+      await page.locator("#backupMode").selectOption("replace");
+      await page.locator("#backupRecovery").waitFor({state:"visible"});
+      await page.locator("#backupConfirmed").check();
+      assert.equal(await page.locator("#applyBackup").isDisabled(),true);
+      const rawDownload=page.waitForEvent("download");await page.locator("#downloadRecovery").click();
+      const raw=await rawDownload;let rawText="";for await(const chunk of await raw.createReadStream())rawText+=chunk.toString();
+      assert.equal(JSON.parse(rawText).taskRaw,"{broken");
+      assert.equal(await page.locator("#applyBackup").isDisabled(),true);
+      await page.locator("#recoverySaved").check();
+      await Promise.all([page.waitForNavigation(),page.locator("#applyBackup").click()]);
+      await page.locator('[data-view="progress"]').click();
+      assert.equal(await page.locator("#taskStorageNotice").isVisible(),false);
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("campus-agent:tasks:v1"))[0]),beforeBackup);
+      console.log("desktop workflow v2 export, blocked legacy replacement, corrupt recovery PASS");
+    }
+    await page.locator("#progressList .workflow-open").click();
+    assert.match(await dialog.locator(".workflow-next").innerText(),/正式提交报名/);
     await verify("submit");await verify("receipt");
     assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
     await dialog.locator("#workflowReviewSummary").fill("All synthetic official requirements reviewed");
@@ -49,7 +108,9 @@ const T=require("../public/taskboard-core.js");
     await dialog.getByRole("button",{name:"确认整个申请已完成"}).click();
     assert.match(await dialog.locator(".workflow-next").innerText(),/已确认完成/);
     await dialog.getByRole("button",{name:"关闭",exact:true}).click();
-    await page.reload();await page.locator('[data-view="progress"]').click();
+    await page.reload();assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
+    await page.locator("#themePreference").click();await page.locator("#themePreference").click();assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
+    await page.locator('[data-view="progress"]').click();
     assert.match(await page.locator("#progressList .workflow-summary").innerText(),/已确认完成/);
     await page.locator("#progressList .workflow-open").click();
     await dialog.getByRole("button",{name:"重新打开流程"}).click();
@@ -59,7 +120,7 @@ const T=require("../public/taskboard-core.js");
     await page.screenshot({path:"test-results/workflow-"+label+"-reopen.png",fullPage:true});
     console.log(label+" manual workflow PASS");
     if(label==="desktop"){
-      const proposal=require("./fixtures/workflow-public-example.json");
+      const proposal=require("./fixtures/workflow-multi-source-example.json");
       await dialog.locator("summary").filter({hasText:"AI 深度核查"}).click();
       const before=await page.evaluate(()=>localStorage.getItem("campus-agent:tasks:v1"));
       const hostile=JSON.parse(JSON.stringify(proposal));hostile.steps[0].status="verified";
@@ -80,7 +141,7 @@ const T=require("../public/taskboard-core.js");
       await dialog.locator("summary").filter({hasText:"AI 深度核查"}).click();
       await dialog.locator("#workflowProposalJSON").fill(JSON.stringify(proposal));
       await dialog.getByRole("button",{name:"校验并预览 AI 提案"}).click();
-      assert.match(await dialog.innerText(),/6 项待核实 · 0 项已核实/);
+      assert.ok((await dialog.innerText()).includes((proposal.steps.length+proposal.gaps.length)+" 项待核实 · 0 项已核实"));
       assert.equal(await dialog.getByRole("button",{name:"导入未核实清单"}).isDisabled(),true);
       await dialog.locator("#workflowProposalReviewed").check();
       await dialog.getByRole("button",{name:"导入未核实清单"}).click();

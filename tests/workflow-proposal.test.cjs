@@ -27,3 +27,23 @@ test("copy prompt does not include local notes, task evidence or credentials",()
  const q=P.prompt({officialUrl:fixture.steps[0].sourceUrl,notes:"PRIVATE_SENTINEL",workflow:fixture,apiKey:"KEY_SENTINEL"});
  assert.ok(!q.includes("PRIVATE_SENTINEL")&&!q.includes("KEY_SENTINEL"));assert.match(q,/finalOutcome/);assert.match(q,/不要登录/);
 });
+
+test("two real public sources retain department-specific materials, conditional applicability and unavailable follow-up",()=>{
+ const fixture=require("./fixtures/workflow-multi-source-example.json");
+ const {workflow}=P.parse(JSON.stringify(fixture));
+ const ids=workflow.steps.map(s=>s.id);
+ for(const id of ["self_statement","degree_verification","overseas_auth","winter_open","system_details","recommendation_followup"])assert.ok(ids.includes(id));
+ assert.equal(new Set(fixture.steps.map(s=>s.sourceUrl)).size,2);
+ assert.ok(workflow.steps.every(s=>s.status==="unknown"&&s.evidence===null));
+ assert.match(workflow.steps.find(s=>s.id==="winter_open").source,/实际开放通知/);
+ assert.ok(workflow.steps.find(s=>s.id==="materials").dependsOn.includes("degree_verification"));
+ assert.equal(W.evaluateWorkflow(workflow).complete,false);
+});
+test("synthetic disagreement remains unresolved rather than choosing a deadline",()=>{
+ const p=require("./fixtures/workflow-multi-source-example.json");
+ const input=JSON.parse(JSON.stringify(p));
+ input.gaps.push({id:"synthetic_conflict",label:"Synthetic conflicting source dates",kind:"conflict",sourceUrl:input.steps[0].sourceUrl,reason:"Synthetic test: two documents disagree; require a current authoritative notice."});
+ const {workflow}=P.parse(JSON.stringify(input));
+ assert.equal(workflow.steps.find(s=>s.id==="synthetic_conflict").requirement,"unknown");
+ assert.equal(W.evaluateWorkflow(workflow).canConfirm,false);
+});

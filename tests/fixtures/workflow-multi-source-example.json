@@ -1,0 +1,145 @@
+{
+  "format": "campus-workflow-proposal",
+  "version": 1,
+  "extractedAt": "2026-12-02T18:40:00Z",
+  "steps": [
+    {
+      "id": "register",
+      "label": "确认报名登记",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/1ceee112-93f3-400d-bd92-c1bfce260b0f",
+      "locator": "二、申请 2（2）",
+      "sourceExcerpt": "登记信息核对无误后需要确认。",
+      "missingEvidence": "登记完成的官方状态",
+      "dependsOn": [],
+      "finalOutcome": false
+    },
+    {
+      "id": "pay",
+      "label": "在线交费",
+      "requirement": "conditional",
+      "condition": "普通招考及硕博连读",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/1ceee112-93f3-400d-bd92-c1bfce260b0f",
+      "locator": "二、申请 2（2）普通招考流程",
+      "sourceExcerpt": "该类别须交费；直博流程未列此步骤。",
+      "missingEvidence": "本人确认类别及系统交费状态",
+      "dependsOn": [
+        "register"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "materials",
+      "label": "提交并确认材料",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/1ceee112-93f3-400d-bd92-c1bfce260b0f",
+      "locator": "二、申请 2（2）",
+      "sourceExcerpt": "需按类别上传电子材料并确认提交。",
+      "missingEvidence": "各项材料清单和最终提交状态",
+      "dependsOn": [
+        "register",
+        "pay",
+        "self_statement",
+        "degree_verification",
+        "overseas_auth"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "referee",
+      "label": "邀请两位推荐专家",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/1ceee112-93f3-400d-bd92-c1bfce260b0f",
+      "locator": "二、申请 2（2）注1",
+      "sourceExcerpt": "材料阶段还需按系统流程邀请两位专家提交推荐信。",
+      "missingEvidence": "两份推荐是否实际提交",
+      "dependsOn": [
+        "register"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "self_statement",
+      "label": "准备本人自述",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/0b532207-5a20-402b-82aa-4c1f18c18114?yxsdm=035",
+      "locator": "一（三）3（9）",
+      "sourceExcerpt": "普通招考材料包括本人自述，思想品德自我评价有篇幅限制。",
+      "missingEvidence": "本人核对自述文件与要求",
+      "dependsOn": [
+        "register"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "degree_verification",
+      "label": "检查学历学位及认证材料",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/0b532207-5a20-402b-82aa-4c1f18c18114?yxsdm=035",
+      "locator": "一（三）3（4）",
+      "sourceExcerpt": "学历学位材料另需相应验证报告；应届生需在学证明。",
+      "missingEvidence": "本人核对各份材料",
+      "dependsOn": [
+        "register"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "overseas_auth",
+      "label": "核查境外学历学位认证",
+      "requirement": "conditional",
+      "condition": "持境外学历学位者",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/0b532207-5a20-402b-82aa-4c1f18c18114?yxsdm=035",
+      "locator": "一（三）3 注2",
+      "sourceExcerpt": "境外学历学位需要相应认证报告。",
+      "missingEvidence": "本人确认适用性及报告",
+      "dependsOn": [
+        "register"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "receipt",
+      "label": "核对报名最终成功",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/1ceee112-93f3-400d-bd92-c1bfce260b0f",
+      "locator": "二、申请 2（2）",
+      "sourceExcerpt": "所有适用报名环节完成才表示成功；不等于录取。",
+      "missingEvidence": "正式申请系统成功状态，尚未查看",
+      "dependsOn": [
+        "materials",
+        "referee"
+      ],
+      "finalOutcome": true
+    }
+  ],
+  "gaps": [
+    {
+      "id": "winter_open",
+      "label": "冬季通道是否实际开放",
+      "kind": "unknown",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/0b532207-5a20-402b-82aa-4c1f18c18114?yxsdm=035",
+      "reason": "院系第二批招生以首批未完成计划为条件；尚未核查实际开放通知，不自动确定截止时间。"
+    },
+    {
+      "id": "system_details",
+      "label": "报名系统具体材料说明与成功状态",
+      "kind": "inaccessible",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/1ceee112-93f3-400d-bd92-c1bfce260b0f",
+      "reason": "仅阅读公开简章；未进入登录系统，不能确认材料页面和成功状态。"
+    },
+    {
+      "id": "recommendation_followup",
+      "label": "纸质推荐信后续寄送通知",
+      "kind": "missing",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/0b532207-5a20-402b-82aa-4c1f18c18114?yxsdm=035",
+      "reason": "院系要求按后续通知寄送纸质推荐信；实际接收通知未取得，不推定日期或已完成。"
+    }
+  ]
+}
