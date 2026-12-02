@@ -1,9 +1,10 @@
 /* Pure task/ICS utilities. No storage, network, or DOM dependencies. */
 (function(root,factory){
-  const api=factory();
-  if(typeof module==="object"&&module.exports)module.exports=api;
+  const common=typeof module==="object"&&module.exports;
+  const api=factory(common?require("./workflow-core.js"):root.CampusWorkflowCore);
+  if(common)module.exports=api;
   if(root)root.CampusTaskCore=api;
-})(typeof globalThis!=="undefined"?globalThis:null,function(){
+})(typeof globalThis!=="undefined"?globalThis:null,function(Workflow){
   const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
   const TIME_RE=/^\d{2}:\d{2}$/;
   const MS_DAY=86400000;
@@ -119,7 +120,7 @@
     const [hour,minute]=value.split(":").map(Number);
     return hour<24&&minute<60;
   }
-  function validateTask(data){
+  function validateTaskBase(data){
     return !!data&&typeof data==="object"&&
       typeof data.id==="string"&&/^[a-z0-9_-]{6,90}$/i.test(data.id)&&
       typeof data.title==="string"&&data.title.trim().length>0&&data.title.length<=220&&
@@ -129,6 +130,55 @@
       ["todo","doing","done"].includes(data.status)&&
       typeof data.officialUrl==="string"&&!/[\r\n]/.test(data.officialUrl)&&officialTaskURL(data.officialUrl)&&
       dateOrdinal(data.publishedAt||data.deadlineDate)!==null;
+  }
+  const TASK_KEY="campus-agent:tasks:v1", MAX_TASKS=300, MAX_TASK_BYTES=2*1024*1024;
+  function hasWorkflow(task){return !!task&&Object.hasOwn(task,"workflow");}
+  function validateTask(data){
+    if(!validateTaskBase(data))return false;
+    if(!hasWorkflow(data))return true;
+    try{
+      const result=Workflow.evaluateWorkflow(data.workflow);
+      if(!result.valid)return false;
+      if(data.status==="done")return result.complete&&data.completedAt===data.workflow.confirmation.confirmedAt;
+      return !result.complete&&data.workflow.confirmation===null&&data.completedAt===null;
+    }catch{return false;}
+  }
+  function validateTaskSnapshot(rows){
+    if(!Array.isArray(rows)||rows.length>MAX_TASKS||Array.from(rows).some(row=>!validateTask(row))||new Set(rows.map(x=>x.id)).size!==rows.length)throw Error("invalid-task-snapshot");
+    if(new TextEncoder().encode(JSON.stringify(rows)).length>MAX_TASK_BYTES)throw Error("task-snapshot-too-large");
+    return rows;
+  }
+  function parseTaskSnapshot(raw){
+    if(raw===null)return [];
+    if(typeof raw!=="string"||new TextEncoder().encode(raw).length>MAX_TASK_BYTES)throw Error("invalid-task-snapshot");
+    return validateTaskSnapshot(JSON.parse(raw));
+  }
+  function transitionTaskStatus(task,status,now=new Date().toISOString()){
+    if(!validateTask(task)||!["todo","doing","done"].includes(status))throw Error("invalid-task-transition");
+    if(!hasWorkflow(task))return {...task,status,completedAt:status==="done"?(task.completedAt||now):null};
+    if(status==="done")throw Error("workflow-explicit-confirmation-required");
+    const next={...task,status,completedAt:null,workflow:{...task.workflow,review:null,confirmation:null}};
+    if(!validateTask(next))throw Error("invalid-task-transition");
+    return next;
+  }
+  function setTaskWorkflow(task,workflow){
+    if(!validateTask(task)||!Workflow.validateWorkflow(workflow))throw Error("invalid-workflow-update");
+    const next={...task,status:"doing",completedAt:null,workflow:{...workflow,review:null,confirmation:null}};
+    if(!validateTask(next))throw Error("invalid-workflow-update");
+    return next;
+  }
+  function reviewTaskWorkflow(task,summary,checkedAt=new Date().toISOString()){
+    if(!validateTask(task)||!hasWorkflow(task))throw Error("invalid-workflow-review");
+    const next={...task,status:"doing",completedAt:null,workflow:{...task.workflow,review:{summary,checkedAt},confirmation:null}};
+    if(!validateTask(next))throw Error("invalid-workflow-review");
+    return next;
+  }
+  function confirmTaskWorkflow(task,confirmedAt=new Date().toISOString()){
+    if(!validateTask(task)||!hasWorkflow(task))throw Error("invalid-workflow-confirmation");
+    const workflow=Workflow.confirmWorkflow(task.workflow,confirmedAt);
+    const next={...task,status:"done",completedAt:confirmedAt,workflow};
+    if(!validateTask(next))throw Error("invalid-workflow-confirmation");
+    return next;
   }
   function officialTaskURL(value){
     try{
@@ -249,5 +299,5 @@
     out.sort((a,b)=>rank(a)-rank(b)||a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title)));
     return out.slice(0,limit);
   }
-  return {dateOrdinal,addDays,sgtToday,daysRemaining,elapsedFraction,dueLabel,statusKind,validTime,validateTask,icsDocument,googleCalendarUrl,candidateDates,ZONES,ROLE_LABELS,normalizeZone,zoneLabel,taskZone,deadlineEpoch,todayInZone,taskToday,taskDays};
+  return {TASK_KEY,MAX_TASKS,MAX_TASK_BYTES,hasWorkflow,validateTaskSnapshot,parseTaskSnapshot,transitionTaskStatus,setTaskWorkflow,reviewTaskWorkflow,confirmTaskWorkflow,dateOrdinal,addDays,sgtToday,daysRemaining,elapsedFraction,dueLabel,statusKind,validTime,validateTask,icsDocument,googleCalendarUrl,candidateDates,ZONES,ROLE_LABELS,normalizeZone,zoneLabel,taskZone,deadlineEpoch,todayInZone,taskToday,taskDays};
 });
