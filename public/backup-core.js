@@ -18,7 +18,7 @@
     const out={};
     for(const key of Object.keys(row)){
       if(key==="startIsTracking"){if(typeof row[key]!=="boolean")invalid("invalid-task");out[key]=row[key];continue;}
-      if(key==="workflow"){
+      if(key==="workflow"||key==="workflowReminder"){
         // Task.validateTask already enforces the nested schema and completion invariant.
         out.workflow=JSON.parse(JSON.stringify(row.workflow));continue;
       }

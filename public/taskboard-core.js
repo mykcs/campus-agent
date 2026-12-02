@@ -135,13 +135,38 @@
   function hasWorkflow(task){return !!task&&Object.hasOwn(task,"workflow");}
   function validateTask(data){
     if(!validateTaskBase(data))return false;
-    if(!hasWorkflow(data))return true;
+    if(!hasWorkflow(data))return !Object.hasOwn(data,"workflowReminder");
+    if(Object.hasOwn(data,"workflowReminder")&&!validReminder(data.workflowReminder))return false;
     try{
       const result=Workflow.evaluateWorkflow(data.workflow);
       if(!result.valid)return false;
       if(data.status==="done")return result.complete&&data.completedAt===data.workflow.confirmation.confirmedAt;
       return !result.complete&&data.workflow.confirmation===null&&data.completedAt===null;
     }catch{return false;}
+  }
+  const REMINDER_INTERVALS=[0,60,360,1440,4320];
+  function validReminder(r){
+    return !!r&&typeof r==="object"&&!Array.isArray(r)&&Object.keys(r).length===2&&REMINDER_INTERVALS.includes(r.intervalMinutes)&&
+      (r.checkedAt===null||typeof r.checkedAt==="string"&&Number.isFinite(Date.parse(r.checkedAt))&&new Date(r.checkedAt).toISOString()===r.checkedAt);
+  }
+  function taskReminder(task,now=new Date()){
+    if(!hasWorkflow(task)||task.status==="done")return {kind:"inactive",checkedAt:null,nextAt:null};
+    const r=task.workflowReminder||{intervalMinutes:1440,checkedAt:null};
+    if(!validReminder(r))return {kind:"invalid",checkedAt:null,nextAt:null};
+    if(r.intervalMinutes===0)return {kind:"off",checkedAt:r.checkedAt,nextAt:null};
+    const nextAt=r.checkedAt===null?null:new Date(Date.parse(r.checkedAt)+r.intervalMinutes*60000).toISOString();
+    const due=nextAt===null||Date.parse(nextAt)<=now.getTime();
+    return {kind:statusKind(task,undefined,now)==="overdue"?"overdue":due?"due":"scheduled",checkedAt:r.checkedAt,nextAt};
+  }
+  function setTaskReminder(task,intervalMinutes){
+    if(!validateTask(task)||!hasWorkflow(task)||!REMINDER_INTERVALS.includes(intervalMinutes))throw Error("invalid-workflow-reminder");
+    return {...task,workflowReminder:{intervalMinutes,checkedAt:task.workflowReminder?.checkedAt??null}};
+  }
+  function markTaskChecked(task,checkedAt=new Date().toISOString()){
+    if(!validateTask(task)||!hasWorkflow(task)||task.status==="done")throw Error("invalid-workflow-reminder");
+    const next={...task,workflowReminder:{intervalMinutes:task.workflowReminder?.intervalMinutes??1440,checkedAt}};
+    if(!validateTask(next))throw Error("invalid-workflow-reminder");
+    return next;
   }
   function validateTaskSnapshot(rows){
     if(!Array.isArray(rows)||rows.length>MAX_TASKS||Array.from(rows).some(row=>!validateTask(row))||new Set(rows.map(x=>x.id)).size!==rows.length)throw Error("invalid-task-snapshot");
@@ -157,13 +182,15 @@
     if(!validateTask(task)||!["todo","doing","done"].includes(status))throw Error("invalid-task-transition");
     if(!hasWorkflow(task))return {...task,status,completedAt:status==="done"?(task.completedAt||now):null};
     if(status==="done")throw Error("workflow-explicit-confirmation-required");
-    const next={...task,status,completedAt:null,workflow:{...task.workflow,review:null,confirmation:null}};
+    const next={...task,status,completedAt:null,workflow:{...task.workflow,review:null,confirmation:null},
+      workflowReminder:{intervalMinutes:task.workflowReminder?.intervalMinutes??1440,checkedAt:null}};
     if(!validateTask(next))throw Error("invalid-task-transition");
     return next;
   }
   function setTaskWorkflow(task,workflow){
     if(!validateTask(task)||!Workflow.validateWorkflow(workflow))throw Error("invalid-workflow-update");
-    const next={...task,status:"doing",completedAt:null,workflow:{...workflow,review:null,confirmation:null}};
+    const next={...task,status:"doing",completedAt:null,workflow:{...workflow,review:null,confirmation:null},
+      workflowReminder:{intervalMinutes:task.workflowReminder?.intervalMinutes??1440,checkedAt:null}};
     if(!validateTask(next))throw Error("invalid-workflow-update");
     return next;
   }
@@ -299,5 +326,5 @@
     out.sort((a,b)=>rank(a)-rank(b)||a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title)));
     return out.slice(0,limit);
   }
-  return {TASK_KEY,MAX_TASKS,MAX_TASK_BYTES,hasWorkflow,validateTaskSnapshot,parseTaskSnapshot,transitionTaskStatus,setTaskWorkflow,reviewTaskWorkflow,confirmTaskWorkflow,dateOrdinal,addDays,sgtToday,daysRemaining,elapsedFraction,dueLabel,statusKind,validTime,validateTask,icsDocument,googleCalendarUrl,candidateDates,ZONES,ROLE_LABELS,normalizeZone,zoneLabel,taskZone,deadlineEpoch,todayInZone,taskToday,taskDays};
+  return {REMINDER_INTERVALS,taskReminder,setTaskReminder,markTaskChecked,TASK_KEY,MAX_TASKS,MAX_TASK_BYTES,hasWorkflow,validateTaskSnapshot,parseTaskSnapshot,transitionTaskStatus,setTaskWorkflow,reviewTaskWorkflow,confirmTaskWorkflow,dateOrdinal,addDays,sgtToday,daysRemaining,elapsedFraction,dueLabel,statusKind,validTime,validateTask,icsDocument,googleCalendarUrl,candidateDates,ZONES,ROLE_LABELS,normalizeZone,zoneLabel,taskZone,deadlineEpoch,todayInZone,taskToday,taskDays};
 });
