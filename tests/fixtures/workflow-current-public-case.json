@@ -1,0 +1,317 @@
+{
+  "format": "campus-workflow-proposal",
+  "version": 1,
+  "extractedAt": "2026-12-03T07:30:00Z",
+  "steps": [
+    {
+      "id": "eligibility",
+      "label": "核对项目资格及适用对象",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（一）、一（三）注",
+      "sourceExcerpt": "学位、截至指定日期的工作经历及申请对象有明确限制；还须查校级条件。",
+      "missingEvidence": "本人核实条件及适用身份",
+      "dependsOn": [],
+      "finalOutcome": false
+    },
+    {
+      "id": "group",
+      "label": "确认唯一类别组与院系",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（二）、五及附表",
+      "sourceExcerpt": "只选择一个类别组；另查对应招生目录。",
+      "missingEvidence": "已核对选择及具体目录",
+      "dependsOn": [
+        "eligibility"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "registration",
+      "label": "核对登记表并完成登记",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/infors/cjwt/zhxg",
+      "locator": "FAQ 报名登记表",
+      "sourceExcerpt": "登记提交后不能自行修改；仅登记尚未成功。",
+      "missingEvidence": "本人核对登记状态",
+      "dependsOn": [
+        "group"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "pay",
+      "label": "完成报名费用步骤",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/infors/cjwt/zhxg",
+      "locator": "FAQ 报名登记表",
+      "sourceExcerpt": "项目制博士的报名流程包含交费。",
+      "missingEvidence": "系统交费状态（不填账号或交易号）",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "identity",
+      "label": "身份材料",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第1项",
+      "sourceExcerpt": "身份文件与适用地区要求需核对",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "language",
+      "label": "外语水平材料",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第2项",
+      "sourceExcerpt": "外语证明",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "transcript",
+      "label": "学业成绩材料",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第3项",
+      "sourceExcerpt": "本科与硕士成绩材料",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "education",
+      "label": "学历文件及验证",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第4项",
+      "sourceExcerpt": "学历证明和相应核验文件",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "degree",
+      "label": "学位文件及验证",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第5项",
+      "sourceExcerpt": "学位证明和相应核验文件",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "integrity",
+      "label": "诚信承诺",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第6项",
+      "sourceExcerpt": "按学校模板核对承诺文件",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "registration_form",
+      "label": "报名登记表材料",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第7项",
+      "sourceExcerpt": "核对报名表生成与材料要求",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "employer",
+      "label": "单位人事推荐证明",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第8项",
+      "sourceExcerpt": "证明经历、工作情况和单位对学习安排的意见",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "research_plan",
+      "label": "研究计划",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第9项",
+      "sourceExcerpt": "核对项目要求的研究计划",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "statement",
+      "label": "个人陈述",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第10项",
+      "sourceExcerpt": "核对项目专用陈述",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "research_proof",
+      "label": "科研能力补充材料",
+      "requirement": "unknown",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）第12项",
+      "sourceExcerpt": "核对适用补充证明",
+      "missingEvidence": "本人核对材料是否按要求准备或上传",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "overseas",
+      "label": "境外学历学位认证",
+      "requirement": "conditional",
+      "condition": "持境外学历或学位",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "locator": "一（三）4、5",
+      "sourceExcerpt": "境外学历或学位涉及留服认证。",
+      "missingEvidence": "本人确认是否适用及认证材料",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "invite",
+      "label": "核实两位专家邀请均已发出",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/infors/cjwt/zhxg",
+      "locator": "FAQ 推荐信提交时间",
+      "sourceExcerpt": "邀请发送状态需分别核对。",
+      "missingEvidence": "两位专家请求状态",
+      "dependsOn": [
+        "registration"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "recommend",
+      "label": "核实两份电子推荐信已回传",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/infors/cjwt/zhxg",
+      "locator": "FAQ 推荐信提交时间",
+      "sourceExcerpt": "报名截止前需完成电子推荐；发送邀请不等于专家已提交。",
+      "missingEvidence": "两份电子推荐信状态",
+      "dependsOn": [
+        "invite"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "materials",
+      "label": "执行总体材料提交",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/infors/cjwt/zhxg",
+      "locator": "FAQ 推荐信提交时间及项目一（三）",
+      "sourceExcerpt": "邀请成功且其他材料已备妥时可先总体提交，不必等专家回传。",
+      "missingEvidence": "材料总体提交的官方状态",
+      "dependsOn": [
+        "pay",
+        "invite",
+        "identity",
+        "language",
+        "transcript",
+        "education",
+        "degree",
+        "integrity",
+        "registration_form",
+        "employer",
+        "research_plan",
+        "statement",
+        "research_proof",
+        "overseas"
+      ],
+      "finalOutcome": false
+    },
+    {
+      "id": "final",
+      "label": "核实正式报名成功",
+      "requirement": "required",
+      "condition": "",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/infors/cjwt/zhxg",
+      "locator": "FAQ 报名登记表及推荐信",
+      "sourceExcerpt": "登记、交费、材料和电子推荐要求均需核对；这不等同录取。",
+      "missingEvidence": "系统最终成功证据（未读取登录系统）",
+      "dependsOn": [
+        "registration",
+        "pay",
+        "materials",
+        "recommend"
+      ],
+      "finalOutcome": true
+    }
+  ],
+  "gaps": [
+    {
+      "id": "catalog",
+      "label": "具体类别组目录与院系补充要求",
+      "kind": "unknown",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0303/list",
+      "reason": "公开目录列出多个类别组；尚未选定测试申请人的具体院系或核对所有目录详情。"
+    },
+    {
+      "id": "portal",
+      "label": "报名系统字段与模板",
+      "kind": "inaccessible",
+      "sourceUrl": "https://yzbm.tsinghua.edu.cn/publish/s03/s0302/detail/c37efd4f-8f49-4590-b1d5-3885af8d38a3",
+      "reason": "未进入申请服务系统，不能核实模板、个人字段、实际付款或最终状态。纸质推荐信后续办理不等同当前报名成功。"
+    }
+  ]
+}

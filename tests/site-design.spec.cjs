@@ -13,7 +13,14 @@ async function audit(page){
     const contrastErrors=[];
     for(const el of document.querySelectorAll('.page-desc,.eyebrow,.notice-meta,.task-footnote,.progress-span,.source-info small,.source-disclaimer,.privacy-caption,.footer,.breadcrumb,.result-count,.task-eyebrow,.candidate-context')){
       if(!el.getBoundingClientRect().height||el.closest('[hidden],dialog:not([open])')||!el.textContent.trim())continue;
-      const fg=luminance(getComputedStyle(el).color),bg=luminance('rgb(250, 250, 248)');
+      let parent=el,background;
+      while(parent){
+        const candidate=getComputedStyle(parent).backgroundColor;
+        if(candidate!=='rgba(0, 0, 0, 0)'&&candidate!=='transparent'){background=candidate;break;}
+        parent=parent.parentElement;
+      }
+      if(!background){contrastErrors.push({class:el.className,kind:'missing-background'});continue;}
+      const fg=luminance(getComputedStyle(el).color),bg=luminance(background);
       if((Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)<4.5)contrastErrors.push({class:el.className,color:getComputedStyle(el).color});
     }
     const root=getComputedStyle(document.documentElement),body=getComputedStyle(document.body),errors=contrastErrors;
@@ -323,4 +330,31 @@ test("local JSON backup roundtrip and explicit safe restore",async({page})=>{
   await page.locator("#openBackup").click();await page.locator("#backupFile").setInputFiles({name:"valid.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(input))});
   await expect(page.locator("#backupPreview")).toContainText("合并新增 0 项");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test("appearance follows system on first load, keyboard switches theme, and reader inherits choice",async({page},info)=>{
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await page.route('**/mykcs/campus-agent-data/main/data/notices.json*',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload),headers:{'access-control-allow-origin':'*'}}));
+  await page.goto('/');
+  await expect(page.locator('#resultCount')).toHaveText('1 条');
+  await expect(page.locator('.publication-banner')).toHaveText('登录保护');
+  const appearance=()=>page.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,line:getComputedStyle(document.body).lineHeight,theme:document.documentElement.dataset.theme||'system'}));
+  expect(await appearance()).toEqual({body:'rgb(25, 27, 24)',line:'26.4px',theme:'system'});
+  for(const view of ['feed','progress','sources','ask']){
+    await page.locator('[data-view="'+view+'"]').click();await audit(page);
+  }
+  await page.locator('[data-view="feed"]').click();
+  await page.screenshot({path:info.outputPath('dark-feed.png'),fullPage:true});
+  const button=page.locator('#themePreference');
+  await button.focus();await page.keyboard.press('Enter');
+  expect(await appearance()).toEqual({body:'rgb(250, 249, 245)',line:'26.4px',theme:'light'});
+  await page.screenshot({path:info.outputPath('light-feed.png'),fullPage:true});
+  await page.reload();
+  expect(await appearance()).toEqual({body:'rgb(250, 249, 245)',line:'26.4px',theme:'light'});
+  await button.click();
+  expect(await appearance()).toEqual({body:'rgb(25, 27, 24)',line:'26.4px',theme:'dark'});
+  await page.goto('/agent/');
+  expect(await appearance()).toEqual({body:'rgb(25, 27, 24)',line:'26.4px',theme:'dark'});
+  await audit(page);
+  await page.screenshot({path:info.outputPath('dark-reader.png'),fullPage:true});
 });

@@ -6,9 +6,10 @@
 (function(){
   const Core=window.CampusTaskCore;
   if(!Core)throw Error("CampusTaskCore must load before taskboard.js");
-  const STORAGE_KEY="campus-agent:tasks:v1";
+  const STORAGE_KEY=Core.TASK_KEY;
   const $=id=>document.getElementById(id);
   let notices=[];
+  let taskSnapshotRaw=null,storageError=false;
   let tasks=readTasks();
   let activeEvidence=null;
 
@@ -20,19 +21,25 @@
   }
   function readTasks(){
     try{
-      const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");
-      if(!Array.isArray(data))return [];
-      return data.filter(Core.validateTask).slice(0,300);
-    }catch{return [];}
+      taskSnapshotRaw=localStorage.getItem(STORAGE_KEY);
+      const rows=Core.parseTaskSnapshot(taskSnapshotRaw);
+      storageError=false;return rows;
+    }catch{storageError=true;return [];}
   }
   function saveTasks(next){
     try{
-      localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
-      tasks=next;
+      if(storageError)throw Error("invalid-local-task-state");
+      if(localStorage.getItem(STORAGE_KEY)!==taskSnapshotRaw){
+        tasks=readTasks();render();alert("任务已在其他页面修改，请重新核对后操作。");return false;
+      }
+      Core.validateTaskSnapshot(next);
+      const raw=JSON.stringify(next);
+      localStorage.setItem(STORAGE_KEY,raw);
+      taskSnapshotRaw=raw;tasks=next;
       render();
       return true;
     }catch{
-      alert("当前浏览器无法保存任务。请允许网站本地存储，或检查私密浏览设置。");
+      alert(storageError?"本地任务数据无法校验，原数据未修改。请先恢复或检查备份。":"任务未保存。请检查本地存储容量或任务核查状态。");
       return false;
     }
   }
@@ -69,13 +76,13 @@
       const option=element("option","",label);
       option.value=value;
       if(task.status===value)option.selected=true;
+      if(value==="done"&&Core.hasWorkflow(task))option.disabled=true;
       select.append(option);
     }
     select.addEventListener("change",()=>{
-      saveTasks(tasks.map(x=>x.id===task.id?{
-        ...x,status:select.value,
-        completedAt:select.value==="done"?(x.completedAt||new Date().toISOString()):null
-      }:x));
+      try{
+        if(!saveTasks(tasks.map(x=>x.id===task.id?Core.transitionTaskStatus(x,select.value):x)))select.value=task.status;
+      }catch{select.value=task.status;alert("此任务需通过流程核查和最终确认才能完成。");}
     });
     return select;
   }
@@ -113,6 +120,7 @@
       flag.textContent=task.status==="done"?"✓":"•";
       const body=element("div","today-body");
       body.append(taskTitle(task),taskStatusText(task));
+      if(Core.hasWorkflow(task)&&window.CampusWorkflowUI)body.append(window.CampusWorkflowUI.summary(task,true));
       row.append(flag,body,statusSelect(task));
       area.append(row);
     }
@@ -167,8 +175,9 @@
         }
       });
       action.append(remove);
-      card.append(head,track,span,action);
-      area.append(card);
+      card.append(head,track,span);
+      if(window.CampusWorkflowUI)card.append(window.CampusWorkflowUI.summary(task,false));
+      card.append(action);area.append(card);
     }
   }
   function renderCandidates(){
@@ -203,6 +212,8 @@
     }
   }
   function render(){
+    const notice=$("taskStorageNotice");
+    if(notice)notice.hidden=!storageError;
     countSummary();renderToday();renderProgress();renderCandidates();
     $("exportTaskCalendar").disabled=!tasks.length;
     $("exportTaskCalendar").title=tasks.length?"下载一次性 .ics 文件（非自动订阅）":"先核对日期并添加任务";
@@ -310,13 +321,31 @@
     for(const id of ["taskDueDate","taskDueTime","taskZone"])$(id).addEventListener("change",()=>{$("taskVerified").checked=false;});
     $("exportTaskCalendar").addEventListener("click",exportICS);
   }
+  function updateWorkflowTask(id,transition,expected){
+    const current=tasks.find(t=>t.id===id);
+    if(storageError||!current||typeof expected!=="string"||JSON.stringify(current)!==expected)return false;
+    try{return saveTasks(tasks.map(t=>t.id===id?transition(t):t));}
+    catch{return false;}
+  }
   bind();
   render();
-  window.addEventListener("focus",render);
+  window.addEventListener("storage",event=>{
+    if(event.key===STORAGE_KEY||event.key===null){tasks=readTasks();render();}
+  });
+  window.addEventListener("focus",()=>{tasks=readTasks();render();});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)render();});
   window.CampusTaskBoard={
     setNotices(rows){notices=Array.isArray(rows)?rows.filter(x=>x?.id&&x?.title&&x?.url):[];render();},
     render,openDialog,
+    // Only the future user-reviewed supervisor UI should call these transitions.
+    // There is no AI or external write path.
+    getTask(id){const t=tasks.find(row=>row.id===id);return t?JSON.parse(JSON.stringify(t)):null;},
+    setWorkflow(id,workflow,expected){return updateWorkflowTask(id,task=>Core.setTaskWorkflow(task,workflow),expected);},
+    reviewWorkflow(id,summary,expected){return updateWorkflowTask(id,task=>Core.reviewTaskWorkflow(task,summary),expected);},
+    confirmWorkflow(id,expected){return updateWorkflowTask(id,task=>Core.confirmTaskWorkflow(task),expected);},
+    reopenWorkflow(id,expected){return updateWorkflowTask(id,task=>Core.transitionTaskStatus(task,"doing"),expected);},
+    setReminder(id,minutes,expected){return updateWorkflowTask(id,task=>Core.setTaskReminder(task,minutes),expected);},
+    markChecked(id,expected){return updateWorkflowTask(id,task=>Core.markTaskChecked(task),expected);},
     count(){return tasks.length;}
   };
 })();
