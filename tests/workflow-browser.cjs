@@ -153,6 +153,57 @@ const T=require("../public/taskboard-core.js");
       assert.equal(await dialog.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
       await page.screenshot({path:"test-results/workflow-desktop-ai-import.png",fullPage:true});
       console.log("desktop AI proposal review / negative imports PASS");
+      // The current public project notice and FAQ were read from official sources.
+      // Feed below is an isolated public-source fixture, not the live collector.
+      const real=require("./fixtures/workflow-current-public-case.json");
+      const official=real.steps.find(s=>s.id==="group").sourceUrl;
+      const business=await browser.newPage({viewport:{width:1440,height:900}});
+      try{
+        const notice={id:"qa-current-thu-project",title:"QA · 2027 创新领军工程博士公开简章",url:official,department:"研究生招生",department_id:"tsinghua-admissions",school:"清华大学",category:"博士招生",topics:["admissions"],source_id:"tsinghua-admissions",published_at:"2026-11-27",excerpt:"公开招生简章验收；非真实申请。",date_candidates:[]};
+        await business.route("**/mykcs/campus-agent-data/main/data/notices.json*",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({version:2,checked_at:new Date().toISOString(),sources:[{id:"tsinghua-admissions",name:"清华公开招生简章测试",url:official,status:"ok",count:1}],errors:[],notices:[notice]})}));
+        await business.goto(url);await business.locator('[data-feed="all"]').click();
+        await business.locator(".notice-main-link").waitFor();
+        assert.equal(await business.locator(".notice-main-link").getAttribute("href"),official);
+        await business.locator(".task-one").click();
+        assert.equal(await business.locator("#taskVerified").isChecked(),false);
+        await business.locator("#taskDueDate").fill("2026-12-31");
+        await business.locator("#taskDueTime").fill("16:00");
+        // For QA only, the reviewer explicitly chooses UTC+8 for this China-local source.
+        await business.locator("#taskZone").selectOption("Asia/Singapore");
+        await business.locator("#taskNotes").fill("SYNTHETIC QA ONLY — no personal application");
+        await business.locator("#taskVerified").check();
+        await business.locator('#taskForm button[type="submit"]').click();
+        await business.locator('[data-view="progress"]').click();
+        await business.locator("#progressList .workflow-open").click();
+        const wd=business.locator("#workflowDialog");
+        await wd.locator("summary").filter({hasText:"AI 深度核查"}).click();
+        const prompt=await wd.locator("#workflowPrompt").inputValue();
+        assert.ok(prompt.includes(official)&&!prompt.includes("SYNTHETIC QA ONLY"));
+        await wd.locator("#workflowProposalJSON").fill(JSON.stringify(real));
+        await wd.getByRole("button",{name:"校验并预览 AI 提案"}).click();
+        assert.ok((await wd.innerText()).includes((real.steps.length+real.gaps.length)+" 项待核实 · 0 项已核实"));
+        await wd.locator("#workflowProposalReviewed").check();
+        await wd.getByRole("button",{name:"导入未核实清单"}).click();
+        for(const id of ["eligibility","group","registration","pay"]){
+          await wd.locator('[data-step-id="'+id+'"]').getByRole("button",{name:/编辑/}).click();
+          await wd.locator("#workflowRequirement").selectOption("required");
+          await wd.locator("#workflowStepStatus").selectOption("verified");
+          await wd.locator("#workflowEvidence").fill("SYNTHETIC QA ONLY — no actual applicant evidence");
+          await wd.locator("#workflowObservationConfirmed").check();
+          await wd.getByRole("button",{name:"保存并记录核查"}).click();
+        }
+        assert.equal(await wd.getByRole("button",{name:"确认整个申请已完成"}).isDisabled(),true);
+        const row=await business.evaluate(()=>JSON.parse(localStorage.getItem("campus-agent:tasks:v1"))[0]);
+        assert.equal(row.officialUrl,official);assert.equal(row.deadlineDate,"2026-12-31");
+        assert.equal(row.status,"doing");
+        assert.equal(row.workflow.steps.find(x=>x.id==="pay").status,"verified");
+        assert.equal(row.workflow.steps.find(x=>x.id==="materials").status,"unknown");
+        assert.equal(row.workflow.steps.find(x=>x.id==="recommend").status,"unknown");
+        assert.equal(row.workflow.confirmation,null);
+        await business.screenshot({path:"test-results/workflow-current-public-case-paid-incomplete.png",fullPage:true});
+        console.log("desktop current-public-source notice → confirmed task → reviewed AI import → synthetic paid/incomplete PASS");
+      }finally{await business.close();}
+
     }
    }finally{await browser.close();}
   }

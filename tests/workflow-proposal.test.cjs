@@ -47,3 +47,23 @@ test("synthetic disagreement remains unresolved rather than choosing a deadline"
  assert.equal(workflow.steps.find(s=>s.id==="synthetic_conflict").requirement,"unknown");
  assert.equal(W.evaluateWorkflow(workflow).canConfirm,false);
 });
+
+test("current project notice + FAQ: material submit and electronic recommendations are parallel, final needs both",()=>{
+ const p=require("./fixtures/workflow-current-public-case.json");
+ const {workflow}=P.parse(JSON.stringify(p));
+ const by=Object.fromEntries(workflow.steps.map(s=>[s.id,s]));
+ assert.equal(new Set(p.steps.map(s=>s.sourceUrl).concat(p.gaps.map(s=>s.sourceUrl))).size,3);
+ for(const id of ["eligibility","group","registration","pay","identity","language","transcript","education","degree","integrity","registration_form","employer","research_plan","statement","research_proof","overseas","invite","recommend","materials","final","catalog","portal"])assert.ok(by[id],id);
+ assert.ok(by.materials.dependsOn.includes("invite")&&!by.materials.dependsOn.includes("recommend"));
+ assert.ok(by.final.dependsOn.includes("materials")&&by.final.dependsOn.includes("recommend"));
+ assert.ok(workflow.steps.every(s=>s.status==="unknown"&&s.evidence===null));
+ const now="2026-12-03T07:31:00Z",e={kind:"user-observation",summary:"Synthetic state ONLY",checkedAt:now};
+ // Resolve synthetic applicable material rows; leave recommendation completion and final outcome pending.
+ const w={...workflow,steps:workflow.steps.map(s=>["recommend","final","catalog","portal"].includes(s.id)?{...s,requirement:s.finalOutcome?"required":s.requirement}:({...s,requirement:"required",status:"verified",evidence:e}))};
+ const state=W.evaluateWorkflow(w);
+ assert.equal(state.valid,true);
+ assert.equal(state.steps.find(s=>s.id==="materials").state,"verified");
+ assert.equal(state.steps.find(s=>s.id==="recommend").state,"unknown");
+ assert.equal(state.canConfirm,false);assert.equal(state.complete,false);
+ assert.throws(()=>W.confirmWorkflow(w,now));
+});
