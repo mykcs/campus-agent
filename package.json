@@ -7,10 +7,11 @@
     "test:browser": "npm run build && playwright test && node tests/taskboard-browser.cjs && node tests/workflow-browser.cjs && node tests/agent-reader-browser.cjs",
     "agent:index": "node scripts/generate-agent-index.cjs",
     "dev": "astro dev",
-    "build": "astro build && node scripts/finalize-build.cjs",
+    "build": "astro build && node scripts/finalize-build.cjs && node scripts/check-built-site.mjs",
     "preview": "astro preview"
   },
   "devDependencies": {
+    "parse5": "8.1.1",
     "@astrojs/check": "0.9.12",
     "@playwright/test": "1.66.0",
     "typescript": "6.0.3"
