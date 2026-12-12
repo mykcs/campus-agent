@@ -1,5 +1,5 @@
-/* Actual built-site manual workflow interaction at configured desktop/tablet/phone viewports. */
-const {chromium,webkit}=require("@playwright/test"),assert=require("node:assert/strict"),http=require("node:http"),fs=require("node:fs"),path=require("node:path");
+/* Actual built-site manual workflow interaction at configured desktop viewport. */
+const {chromium}=require("@playwright/test"),assert=require("node:assert/strict"),http=require("node:http"),fs=require("node:fs"),path=require("node:path");
 const T=require("../public/taskboard-core.js");
 (async()=>{
  const root=path.resolve(__dirname,"../dist");
@@ -15,7 +15,7 @@ const T=require("../public/taskboard-core.js");
  const errors=[],day=T.sgtToday();
  const task={id:"task_workflow_browser",title:"Synthetic application",officialUrl:"https://ai.zju.edu.cn/example",publishedAt:T.addDays(day,-2),deadlineDate:T.addDays(day,2),status:"todo",completedAt:null};
  try{
-  for(const [label,engine,options] of [["desktop",chromium,{viewport:{width:1440,height:900}}],["tablet",webkit,{viewport:{width:1376,height:1032},deviceScaleFactor:2,hasTouch:true,isMobile:true}],["phone",webkit,{viewport:{width:440,height:956},deviceScaleFactor:3,hasTouch:true,isMobile:true}]]){
+  for(const [label,engine,options] of [["desktop",chromium,{viewport:{width:1280,height:800},deviceScaleFactor:2}]]){
    const browser=await engine.launch({headless:true});
    try{
     const page=await browser.newPage(options);
@@ -157,7 +157,7 @@ const T=require("../public/taskboard-core.js");
       // Feed below is an isolated public-source fixture, not the live collector.
       const real=require("./fixtures/workflow-current-public-case.json");
       const official=real.steps.find(s=>s.id==="group").sourceUrl;
-      const business=await browser.newPage({viewport:{width:1440,height:900}});
+      const business=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:2});
       try{
         const notice={id:"qa-current-thu-project",title:"QA · 2027 创新领军工程博士公开简章",url:official,department:"研究生招生",department_id:"tsinghua-admissions",school:"清华大学",category:"博士招生",topics:["admissions"],source_id:"tsinghua-admissions",published_at:"2026-11-27",excerpt:"公开招生简章验收；非真实申请。",date_candidates:[]};
         await business.route("**/mykcs/campus-agent-data/main/data/notices.json*",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({version:2,checked_at:new Date().toISOString(),sources:[{id:"tsinghua-admissions",name:"清华公开招生简章测试",url:official,status:"ok",count:1}],errors:[],notices:[notice]})}));

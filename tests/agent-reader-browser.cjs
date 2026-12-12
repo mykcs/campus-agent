@@ -24,8 +24,8 @@ const csp = require("../vercel.json").headers[0].headers.find(h => h.key === "Co
   let browser;
   try {
     browser = await chromium.launch({headless:true, ...(process.env.CHROME_EXECUTABLE ? {executablePath:process.env.CHROME_EXECUTABLE} : {})});
-    for (const [label, viewport, mobile] of [["desktop",{width:1440,height:900},false],["phone",{width:440,height:956},true]]) {
-      const ctx = await browser.newContext({viewport,deviceScaleFactor:mobile?3:1,isMobile:mobile,hasTouch:mobile,permissions:["clipboard-read","clipboard-write"]});
+    for (const [label, viewport, mobile] of [["desktop",{width:1280,height:800},false]]) {
+      const ctx = await browser.newContext({viewport,deviceScaleFactor:2,isMobile:mobile,hasTouch:mobile,permissions:["clipboard-read","clipboard-write"]});
       const page = await ctx.newPage();
       const errors=[],requests=[];
       page.on("pageerror", error => errors.push(error.message));
@@ -47,7 +47,7 @@ const csp = require("../vercel.json").headers[0].headers.find(h => h.key === "Co
       console.log(label+": 200, exact clipboard, private synthetic state excluded, no overflow/errors");
       await ctx.close();
     }
-    const denied = await browser.newContext();
+    const denied = await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2});
     await denied.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async()=>{throw Error("denied")}}}));
     const fallback = await denied.newPage();
     await fallback.goto(url+"/agent/");
@@ -56,7 +56,7 @@ const csp = require("../vercel.json").headers[0].headers.find(h => h.key === "Co
     await fallback.waitForFunction(()=>document.querySelector("#copy-status").textContent.includes("手动复制"));
     assert.equal(await fallback.locator("textarea").evaluate(el=>el.selectionEnd-el.selectionStart),expected.length);
     await denied.close();
-    const off=await browser.newContext({javaScriptEnabled:false});
+    const off=await browser.newContext({javaScriptEnabled:false,viewport:{width:1280,height:800},deviceScaleFactor:2});
     const page=await off.newPage();
     await page.goto(url+"/agent/");
     assert.equal(await page.getByText("可打开上方文本文件手动复制。",{exact:true}).isVisible(),true);

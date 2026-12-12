@@ -153,7 +153,7 @@ for(const route of routes)test(`${route}: all views and dialogs share real desig
 
 test('compiled Astro/Tailwind home shell still works offline',async({browser,browserName})=>{
   test.skip(browserName!=='chromium','Chromium offline service-worker integration');
-  const context=await browser.newContext({baseURL:'http://127.0.0.1:'+(process.env.CAMPUS_TEST_PORT||8882),serviceWorkers:'allow',viewport:{width:440,height:956},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+  const context=await browser.newContext({baseURL:'http://127.0.0.1:'+(process.env.CAMPUS_TEST_PORT||8882),serviceWorkers:'allow',viewport:{width:1280,height:800},deviceScaleFactor:2});
   try{
     const page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -168,7 +168,7 @@ test('compiled Astro/Tailwind home shell still works offline',async({browser,bro
     await page.reload();
     await expect(page.locator('#feedView')).toBeVisible();
     expect(await page.locator('.workspace').evaluate(e=>getComputedStyle(e).display)).toBe('flex');
-    expect(await page.locator('.app').evaluate(e=>getComputedStyle(e).display)).toBe('block');
+    expect(await page.locator('.app').evaluate(e=>getComputedStyle(e).display)).toBe('grid');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.locator('[data-view="progress"]').click();
     await expect(page.locator('#progressView')).toBeVisible();

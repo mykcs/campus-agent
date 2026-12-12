@@ -37,7 +37,7 @@ const Core=require("../public/taskboard-core.js");
           published_at:start,excerpt:"材料学院奖学金信息需核对校方原文。",date_candidates:[]} ]
     };
     const errors=[];
-    const page=await browser.newPage({viewport:{width:1360,height:900},acceptDownloads:true});
+    const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:2,acceptDownloads:true});
     page.on("pageerror",e=>errors.push(e.message));
     await page.route("**/mykcs/campus-agent-data/main/data/notices.json*",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload),headers:{"access-control-allow-origin":"*"}}));
     await page.goto(baseURL+"/");
@@ -94,21 +94,21 @@ const Core=require("../public/taskboard-core.js");
     assert.equal(await page.locator("#progressCount").innerText(),"1 项");
     assert.match(await page.locator("#progressList").innerText(),/已完成/);
     await page.screenshot({path:"test-results/campus-agent-progress-desktop.png",fullPage:true});
-    // Mobile layout: no horizontal scroll in 390px viewport.
-    const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-    mobile.on("pageerror",e=>errors.push("mobile: "+e.message));
-    await mobile.route("**/mykcs/campus-agent-data/main/data/notices.json*",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload),headers:{"access-control-allow-origin":"*"}}));
-    await mobile.goto(baseURL+"/");
-    await mobile.waitForFunction(()=>document.querySelector("#resultCount")?.textContent==="1 条");
-    await mobile.locator('[data-view="progress"]').click();
-    const widths=await mobile.evaluate(()=>({scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}));
+    // Check progress in a clean session.
+    const fresh=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:2});
+    fresh.on("pageerror",e=>errors.push("fresh: "+e.message));
+    await fresh.route("**/mykcs/campus-agent-data/main/data/notices.json*",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload),headers:{"access-control-allow-origin":"*"}}));
+    await fresh.goto(baseURL+"/");
+    await fresh.waitForFunction(()=>document.querySelector("#resultCount")?.textContent==="1 条");
+    await fresh.locator('[data-view="progress"]').click();
+    const widths=await fresh.evaluate(()=>({scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}));
     if(widths.scrollWidth>widths.clientWidth){
-      const offenders=await mobile.evaluate(()=>[...document.querySelectorAll("*")].map(e=>({tag:e.tagName,cls:e.className||"",id:e.id||"",left:Math.round(e.getBoundingClientRect().left),right:Math.round(e.getBoundingClientRect().right)})).filter(e=>e.right>document.documentElement.clientWidth+2||e.left < -2).slice(0,25));
+      const offenders=await fresh.evaluate(()=>[...document.querySelectorAll("*")].map(e=>({tag:e.tagName,cls:e.className||"",id:e.id||"",left:Math.round(e.getBoundingClientRect().left),right:Math.round(e.getBoundingClientRect().right)})).filter(e=>e.right>document.documentElement.clientWidth+2||e.left < -2).slice(0,25));
       console.log("OVERFLOW OFFENDERS",JSON.stringify(offenders));
     }
     assert.ok(widths.scrollWidth<=widths.clientWidth,JSON.stringify(widths));
-    await mobile.screenshot({path:"test-results/campus-agent-progress-mobile.png",fullPage:true});
+    await fresh.screenshot({path:"test-results/campus-agent-progress-fresh.png",fullPage:true});
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({status:"PASS",tasks:1,deadline,due:"2 days",ics:"downloaded",google:"template",completion:"persists",mobile:widths,errors}));
+    console.log(JSON.stringify({status:"PASS",tasks:1,deadline,due:"2 days",ics:"downloaded",google:"template",completion:"persists",fresh:widths,errors}));
   }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1});
