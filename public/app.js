@@ -469,7 +469,8 @@ function attachEvents(){
 attachEvents();
 modelStatus();
 renderFollows();
-loadData();
+// The deferred task board must be ready even when the notice response is cached.
+document.addEventListener("DOMContentLoaded", loadData, {once:true});
 if("serviceWorker" in navigator){
   window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 }

@@ -74,6 +74,13 @@ for(const route of routes)test(`${route}: all views and dialogs share real desig
   test.setTimeout(90000);await page.emulateMedia({reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/mykcs/campus-agent-data/main/data/notices.json*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload),headers:{'access-control-allow-origin':'*'}}));
+  if (route === '/') await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = function (url, ...args) {
+      if (String(url).includes('/data/notices.json')) window.boardReadyAtFetch = !!window.CampusTaskBoard;
+      return original.call(this, url, ...args);
+    };
+  });
   await page.goto(route);
   if(route==='/agent/'){
     await expect(page.locator('#copy-context')).toBeEnabled();
@@ -90,6 +97,7 @@ for(const route of routes)test(`${route}: all views and dialogs share real desig
   }
   await expect(page.locator('#resultCount')).toHaveText('1 条');
   await expect(page.locator('.notice-meta')).toContainText(Display.calendar(start));
+  expect(await page.evaluate(() => window.boardReadyAtFetch)).toBe(true);
   await expect(page.locator('#dataAsOf')).toContainText('SGT 2027年1月1日 00:00:00 (UTC+8)');
   await expect(page.locator('#syncTime')).toBeVisible();
   await expect(page.locator('#syncTime')).toContainText('PT 2026年12月31日 08:00:00 (UTC-8)');

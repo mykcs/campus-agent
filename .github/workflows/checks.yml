@@ -68,8 +68,21 @@ jobs:
       - name: Verify preinstalled browser revisions match the locked package
         run: |
           node -e "const fs=require('node:fs');const {chromium,webkit}=require('playwright');for(const b of [chromium,webkit])if(!fs.existsSync(b.executablePath()))throw Error('Missing locked browser: '+b.executablePath())"
-      - name: Every route and view, actual shared styles and task regressions
-        run: npm run test:browser
+      - name: Run independent browser suites on the same build
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build
+          # Run both groups against the completed build on independent ports.
+          npm run test:design-browser &
+          design=$!
+          npm run test:task-browser &
+          tasks=$!
+          failed=0
+          wait "$design" || failed=1
+          wait "$tasks" || failed=1
+          exit "$failed"
+
       - name: Keep exact candidate evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
