@@ -34,7 +34,7 @@ Campus Agent Web/PWA（Vercel Hobby）
 ## 部署与费用
 
 - 网站：Vercel Hobby，当前开发阶段使用 Vercel Authentication。主页为静态资源，聊天 API 有调用才计 Vercel Function。
-- 数据：公开 `mykcs/campus-agent-data`，GitHub Actions 定时检查，修改数据 repo **不等于**修改此网站 repo。Vercel Git integration 尚未确认自动关联，不应假设所有 push 自动上线。
+- 数据：公开 `mykcs/campus-agent-data`，GitHub Actions 定时检查，修改数据 repo **不等于**修改此网站 repo。网站已关联 Vercel Git 自动部署（`mykcs/campus-agent`，生产分支 `main`）：`vercel.json` 关闭 `wip/**` 与 `scratch/**` 的自动部署并启用 superseded build 自动取消；`main` 的生产构建在改动全部属于非部署路径时由生产专用 `ignoreCommand` 跳过（仍产生 `CANCELED` 记录并计入部署配额），Preview/Development 构建保持 Fail-Open。
 - 没有 Cloudflare、数据库、付费邮件服务、学校账号集成或常驻 ChatGPT。个人任务、用户状态目前是设备级，而非云端。
 
 ## 来源与失败模式

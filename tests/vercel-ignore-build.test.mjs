@@ -13,6 +13,12 @@ describe('Vercel production build skip contract', () => {
   test('locks ignoreCommand and keeps the script present', () => {
     const config = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
     assert.equal(config.ignoreCommand, 'node scripts/vercel-ignore-build.mjs');
+    assert.deepEqual(config.git?.deploymentEnabled, {
+      main: true,
+      'wip/**': false,
+      'scratch/**': false,
+    });
+    assert.equal(config.github?.autoJobCancelation, true);
     assert.equal(config.builds, undefined);
     assert.equal(config.routes, undefined);
     assert.ok(fs.existsSync(scriptPath));
