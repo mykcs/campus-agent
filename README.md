@@ -41,7 +41,7 @@ Campus Agent 网站（Vercel Hobby，Astro 静态构建 / 可选 API）
     └── 用户自带 API Key → 可选 AI 解读
 ```
 
-公开数据的独立仓库：[mykcs/campus-agent-data](https://github.com/mykcs/campus-agent-data)。数据提交只更新另一个 GitHub 仓库，不触发本网站 Vercel 重建。**只修改网站代码或主动部署网站，才产生新的 Vercel build/deployment。** 没有 Cloudflare、私人校园账户抓取，也没有强制模型费用。
+公开数据的独立仓库：[mykcs/campus-agent-data](https://github.com/mykcs/campus-agent-data)。数据提交只更新另一个 GitHub 仓库，不触发本网站 Vercel 重建。网站已连接 Vercel Git 自动部署：合并到 `main` 触发 Production 构建，若改动仅位于 `docs/`、`tests/` 等非部署路径则由 `ignoreCommand` 跳过构建（仍产生 `CANCELED` 部署记录并计入部署配额）；普通分支/PR 产生 Preview，`wip/**` 与 `scratch/**` 分支由 `vercel.json` 禁止自动部署。没有 Cloudflare、私人校园账户抓取，也没有强制模型费用。
 
 ## 给 Agent 读
 
