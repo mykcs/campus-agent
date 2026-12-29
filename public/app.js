@@ -139,7 +139,10 @@ function showView(view){
   for(const x of ["feed","progress","ask","sources"]){
     $(x+"View").hidden=x!==view;
   }
-  document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===view));
+  document.querySelectorAll("[data-view]").forEach(x=>{
+    if(x.dataset.view===view)x.setAttribute("aria-current","page");
+    else x.removeAttribute("aria-current");
+  });
   $("currentViewName").textContent={feed:"我的动态",progress:"进度与今日任务",ask:"校园问答",sources:"数据来源"}[view]||"";
   window.scrollTo({top:0,behavior:"instant"});
   if(view==="sources")renderSources();
@@ -157,17 +160,22 @@ function visibleNotices(){
   rows.sort((a,b)=>String(a.published_at||"").localeCompare(String(b.published_at||""))*(state.ascending?1:-1));
   return rows;
 }
-function renderCategories(){
-  const area=$("categoryFilters");area.replaceChildren();
+function addCategoryFilters(){
+  const area=$("categoryFilters");
   const options=[
     ["all","全部类别"],["admissions","招生申请"],["scholarships","奖学金"],["teaching","课程教学"],["other","其他"]
   ];
   options.forEach(([value,label])=>{
-    const b=element("button","category-pill"+(state.category===value?" selected":""),label);
-    b.type="button";b.setAttribute("aria-pressed",String(state.category===value));
+    const b=element("button","category-pill",label);
+    b.type="button";b.dataset.category=value;
     b.addEventListener("click",()=>{state.category=value;renderFeed();});
     area.append(b);
   });
+}
+function actionIcon(symbol){
+  const icon=element("span","action-icon",symbol);
+  icon.setAttribute("aria-hidden","true");
+  return icon;
 }
 function noticeRow(item){
   const article=element("article","notice-row");
@@ -177,33 +185,41 @@ function noticeRow(item){
   meta.append(element("span","notice-topic",item.category||"通知"));
   meta.append(element("span","",item.department||"浙江大学"));
   meta.append(element("span","",formatDay(item.published_at)));
-  link.append(meta,element("h3","",item.title));
+  const arrow=actionIcon("↗");
+  arrow.classList.add("notice-official-icon");
+  link.append(meta,element("h3","",item.title),arrow);
   link.setAttribute("aria-label","前往学校官方公告："+item.title);
   const actions=element("div","notice-row-actions");
-  const track=element("button","task-one","＋ 跟踪");
+  const track=element("button","task-one");
+  track.append(actionIcon("+"),"跟踪");
   track.type="button";track.title="核对截止日期后跟踪此公告";
+  track.setAttribute("aria-label","跟踪："+item.title);
+  track.setAttribute("aria-haspopup","dialog");
   track.addEventListener("click",()=>{
     showView("progress");
+    $("newProgressTask").focus({preventScroll:true});
     window.CampusTaskBoard?.openDialog({noticeId:item.id});
   });
   actions.append(track);
-  const ask=element("button","ask-one","AI 解读");
+  const ask=element("button","ask-one");
+  ask.append(actionIcon("✳︎"),"AI 解读");
   ask.type="button";ask.title="向校园 Agent 询问这条通知";
+  ask.setAttribute("aria-label","AI 解读："+item.title);
   ask.addEventListener("click",()=>{
     showView("ask");
     $("chatInput").value="请帮我解释这条通知的要求和日期，引用官方来源："+item.title;
     $("chatInput").focus();
   });
-  actions.append(ask,officialLink("↗",item.url,"go-official"));
+  actions.append(ask);
   article.append(link,actions);
   return article;
 }
 function renderFeed(){
-  renderCategories();
+  $("categoryFilters").querySelectorAll("[data-category]").forEach(x=>{
+    x.setAttribute("aria-pressed",String(x.dataset.category===state.category));
+  });
   document.querySelectorAll("[data-feed]").forEach(x=>{
-    const current=x.dataset.feed===state.feed;
-    x.classList.toggle("selected",current);
-    x.setAttribute("aria-pressed",String(current));
+    x.setAttribute("aria-pressed",String(x.dataset.feed===state.feed));
   });
   const notices=visibleNotices(),node=$("noticeFeed");
   node.replaceChildren();
@@ -427,6 +443,7 @@ function submitModel(ev){
   $("apiKeyInput").value="";$("modelDialog").close();modelStatus();
 }
 function attachEvents(){
+  addCategoryFilters();
   document.querySelectorAll("[data-view]").forEach(x=>x.addEventListener("click",()=>showView(x.dataset.view)));
   ["editSideFocus","editTopFocus","editFeedFocus"].forEach(id=>$(id).addEventListener("click",openFollow));
   $("closeFollow").addEventListener("click",()=>$("followDialog").close());

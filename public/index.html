@@ -21,18 +21,18 @@
     </a>
     <div class="side-label">工作区</div>
     <nav class="side-nav" aria-label="网站导航">
-      <button type="button" class="nav-item active" data-view="feed"><span class="nav-icon">▤</span>我的动态 <span id="navCount" class="nav-count">—</span></button>
-      <button type="button" class="nav-item" data-view="progress"><span class="nav-icon">▰</span>进度与今日任务</button>
-      <button type="button" class="nav-item" data-view="ask"><span class="nav-icon">✳</span>校园问答</button>
-      <button type="button" class="nav-item" data-view="sources"><span class="nav-icon">▥</span>数据来源</button>
+      <button type="button" class="nav-item" data-view="feed" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span>我的动态 <span id="navCount" class="nav-count">—</span></button>
+      <button type="button" class="nav-item" data-view="progress"><span class="nav-icon" aria-hidden="true">▰</span>进度与今日任务</button>
+      <button type="button" class="nav-item" data-view="ask"><span class="nav-icon" aria-hidden="true">✳︎</span>校园问答</button>
+      <button type="button" class="nav-item" data-view="sources"><span class="nav-icon" aria-hidden="true">▥</span>数据来源</button>
     </nav>
     <div class="focus-side">
-      <div class="focus-side-head"><span>我的关注</span><button id="editSideFocus" type="button" aria-label="编辑关注">编辑</button></div>
+      <div class="focus-side-head"><span>我的关注</span><button id="editSideFocus" type="button" aria-label="编辑关注" aria-haspopup="dialog">编辑</button></div>
       <div id="sideFollows" class="followed-pills"><span class="text-muted">尚未设置</span></div>
     </div>
     <div class="sidebar-bottom">
       <div class="independent"><span class="independent-dot"></span>仅使用公开的学校信息</div>
-      <button id="openModelSide" class="nav-item model-nav" type="button"><span class="nav-icon">⚙</span>模型设置 <span id="modelSideState" class="setting-state">可选</span></button>
+      <button id="openModelSide" class="nav-item model-nav" type="button"><span class="nav-icon" aria-hidden="true">⚙︎</span>模型设置 <span id="modelSideState" class="setting-state">可选</span></button>
       <small>独立开源项目 · 非学校官方服务</small>
     </div>
   </aside>
@@ -41,8 +41,8 @@
       <div class="breadcrumb">Campus Agent <span class="breadcrumb-separator">/</span><strong id="currentViewName">我的动态</strong></div>
       <div class="top-tools">
         <span class="sync-indicator"><i id="syncDot"></i><span id="syncStatus">读取公开数据中…</span></span>
-        <button class="top-button" id="editTopFocus" type="button"> <span>◎</span> 管理关注</button>
-        <button id="reloadButton" type="button" class="icon-button" aria-label="刷新通知">↻</button>
+        <button class="top-button" id="editTopFocus" type="button" aria-haspopup="dialog"><span class="action-icon" aria-hidden="true">◎</span>管理关注</button>
+        <button id="reloadButton" type="button" class="icon-button" aria-label="刷新通知"><span class="action-icon" aria-hidden="true">↻</span></button>
       </div>
     </header>
     <main class="main">
@@ -52,15 +52,15 @@
           <div><h1>你的校园动态</h1><p class="page-desc">从官方公开渠道获取消息，只看你真正关心的学院与主题。</p></div>
         </div>
         <div class="search-line">
-          <label class="search-box"><span class="search-icon">⌕</span><input id="searchInput" type="search" autocomplete="off" placeholder="搜索通知、学院、奖学金、博士招生…" aria-label="搜索校园通知"></label>
-          <button class="follow-button" id="editFeedFocus" type="button"><span>✳</span> 设置我的关注</button>
+          <label class="search-box"><span class="action-icon search-icon" aria-hidden="true">⌕</span><input id="searchInput" type="search" autocomplete="off" placeholder="搜索通知、学院、奖学金、博士招生…" aria-label="搜索校园通知"></label>
+          <button class="follow-button" id="editFeedFocus" type="button" aria-haspopup="dialog"><span class="action-icon" aria-hidden="true">✳︎</span>设置我的关注</button>
         </div>
         <div class="focus-summary" id="followSummary"><span class="loading">正在加载我的关注…</span></div>
         <div class="feed-switch" role="group" aria-label="通知范围">
-          <button type="button" data-feed="follow" class="feed-tab selected" aria-pressed="true">我的关注 <span id="followCount"></span></button>
+          <button type="button" data-feed="follow" class="feed-tab" aria-pressed="true">我的关注 <span id="followCount"></span></button>
           <button type="button" data-feed="all" class="feed-tab" aria-pressed="false">全部公开通知</button>
         </div>
-        <div id="categoryFilters" class="category-filters" aria-label="通知类别"></div>
+        <div id="categoryFilters" class="category-filters" role="group" aria-label="通知类别"></div>
         <div class="section-title">
           <div><h2 id="listTitle">最新通知</h2><span id="resultCount" class="result-count"></span></div>
           <button id="sortButton" class="sort-button" type="button">最新优先 ↓</button>
@@ -72,7 +72,7 @@
         <div class="eyebrow">DEADLINES, NOT JUST DATES</div>
         <h1>申请进度</h1>
         <p class="page-desc">从官方通知形成待办，按发布日期到截止日期显示进度。日期经过你核对后才计入任务。</p>
-        <div class="task-controls"><button type="button" id="newProgressTask" class="follow-button">＋ 从通知创建任务</button><button type="button" id="exportTaskCalendar" class="task-secondary">↓ 导出我的日历 .ics</button></div>
+        <div class="task-controls"><button type="button" id="newProgressTask" class="follow-button" aria-haspopup="dialog"><span class="action-icon" aria-hidden="true">+</span>从通知创建任务</button><button type="button" id="exportTaskCalendar" class="task-secondary"><span class="action-icon" aria-hidden="true">↓</span>导出我的日历 .ics</button></div>
         <p class="task-footnote">这是一次性日历文件导出，不是持续同步的订阅链接。完成状态仅保存在当前浏览器；正式日期以学校原文为准。</p>
         <div id="todaySummary" class="today-summary" aria-live="polite"></div>
         <div class="task-heading"><div><span class="task-eyebrow">TODAY'S BOARD</span><h2>今日看板</h2></div><span id="todayCount" class="result-count"></span></div>

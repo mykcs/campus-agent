@@ -10,6 +10,7 @@
   const $=id=>document.getElementById(id);
   let notices=[];
   let tasks=readTasks();
+  let taskDialogTrigger=null;
 
   function element(tag,cls,text){
     const x=document.createElement(tag);
@@ -66,6 +67,8 @@
   }
   function statusSelect(task){
     const select=element("select","task-status");
+    select.dataset.taskId=task.id;
+    select.dataset.status=task.status;
     select.setAttribute("aria-label","更改"+task.title+"的完成状态");
     for(const [value,label] of [["todo","未开始"],["doing","进行中"],["done","已完成"]]){
       const option=element("option","",label);
@@ -74,12 +77,18 @@
       select.append(option);
     }
     select.addEventListener("change",()=>{
-      saveTasks(tasks.map(x=>x.id===task.id?{
+      const saved=saveTasks(tasks.map(x=>x.id===task.id?{
         ...x,status:select.value,
         completedAt:select.value==="done"?(x.completedAt||new Date().toISOString()):null
       }:x));
+      if(!saved)select.value=task.status;
     });
-    return select;
+    const control=element("div","task-status-control");
+    control.append(select);
+    return control;
+  }
+  function findStatus(area,taskId){
+    return area.querySelector(`.task-status[data-task-id="${CSS.escape(taskId)}"]`);
   }
   function taskTitle(task){
     const div=element("div","task-title-col");
@@ -111,6 +120,7 @@
     for(const task of upcoming){
       const row=element("div","today-task");
       const flag=element("span","today-indicator "+Core.statusKind(task));
+      flag.setAttribute("aria-hidden","true");
       flag.textContent=task.status==="done"?"✓":"•";
       const body=element("div","today-body");
       body.append(taskTitle(task),taskStatusText(task));
@@ -190,9 +200,10 @@
       info.append(meta,officialLink(c.title,c.officialUrl,"candidate-title"));
       if(c.context)info.append(element("p","candidate-context",c.context));
       const actions=element("div","candidate-actions");
-      actions.append(officialLink("读原文 ↗",c.officialUrl,""));
+      actions.append(officialLink("读原文 ↗",c.officialUrl,"candidate-official"));
       const add=element("button","task-link-button","核对并跟踪");
       add.type="button";
+      add.setAttribute("aria-haspopup","dialog");
       add.addEventListener("click",()=>openDialog({noticeId:c.noticeId,date:c.date,time:c.time}));
       actions.append(add);
       row.append(info,actions);
@@ -200,9 +211,16 @@
     }
   }
   function render(){
+    const focused=document.activeElement;
+    const statusArea=focused?.matches(".task-status")?focused.closest("#todayTaskBoard, #progressList"):null;
     countSummary();renderToday();renderProgress();renderCandidates();
     $("exportTaskCalendar").disabled=!tasks.length;
     $("exportTaskCalendar").title=tasks.length?"下载一次性 .ics 文件（非自动订阅）":"先核对日期并添加任务";
+    if(statusArea){
+      const taskId=focused.dataset.taskId;
+      const next=findStatus(statusArea,taskId)||findStatus($("progressList"),taskId);
+      next?.focus();
+    }
   }
   function openDialog({noticeId=null,date="",time=""}={}){
     const select=$("taskNoticeSelect");select.replaceChildren();
@@ -221,6 +239,7 @@
     $("taskDueTime").value=time;
     $("taskNotes").value="";
     $("taskVerified").checked=false;
+    taskDialogTrigger=document.activeElement;
     $("taskDialog").showModal();
   }
   function newTaskFromForm(event){
@@ -252,8 +271,7 @@
     }
     if(saveTasks([...tasks,newTask])){
       $("taskDialog").close();
-      // Keep user's location within the task board.
-      document.querySelector("#progressList")?.scrollIntoView({behavior:"smooth",block:"start"});
+      findStatus($("progressList"),newTask.id)?.focus();
     }
   }
   function exportICS(){
@@ -268,8 +286,16 @@
   }
   function bind(){
     $("newProgressTask").addEventListener("click",()=>openDialog());
-    $("closeTaskDialog").addEventListener("click",()=>$("taskDialog").close());
-    $("cancelTask").addEventListener("click",()=>$("taskDialog").close());
+    const dialog=$("taskDialog");
+    $("closeTaskDialog").addEventListener("click",()=>dialog.close());
+    $("cancelTask").addEventListener("click",()=>dialog.close());
+    dialog.addEventListener("close",()=>{
+      if(dialog.open)return;
+      if(taskDialogTrigger&&!taskDialogTrigger.isConnected&&document.activeElement===document.body){
+        $("newProgressTask").focus();
+      }
+      taskDialogTrigger=null;
+    });
     $("taskForm").addEventListener("submit",newTaskFromForm);
     $("exportTaskCalendar").addEventListener("click",exportICS);
   }
